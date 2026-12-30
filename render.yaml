@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: ethiofarm-preview
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --workers 1 --no-control-socket --timeout 60 --bind 0.0.0.0:$PORT preview_site:app
+    healthCheckPath: /
+    envVars:
+      - key: HTTPS_ONLY
+        value: "1"

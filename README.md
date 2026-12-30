@@ -1,2 +1,38 @@
-# HARVESTLINK-AI
-An AI-powered agricultural platform connecting farmers, markets and agricultural knowledge.
+# EthioFarm
+
+Grade 11 agriculture website for Ethiopian farmers and buyers. See [the project proposal and defense notes](DEFENSE.md).
+
+## Run locally
+
+Use Python 3.12 and a browser. No installation on the farmer's phone is required.
+
+```sh
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m unittest -v
+.venv/bin/gunicorn --no-control-socket --timeout 60 -b 127.0.0.1:8000 app:app
+```
+
+Open port 8000 locally. Normal signup needs a configured SMS provider. For a private classroom rehearsal without provider accounts, run `.venv/bin/python demo.py` instead. Open port 8787 on the same computer. Use fictional phone numbers only. The terminal simulates incoming SMS, all records are temporary and AI is disabled. Never expose this simulator through hosting or tunnels. The tests use their own temporary database.
+
+## Free test deployment
+
+[Launch setup on Render](https://render.com/deploy?repo=https://github.com/kindy-cmd/HARVESTLINK-AI)
+
+Use the default render.yaml blueprint and confirm the free plan. This is a setup link. Render assigns the live URL after account authorization and deployment. Free services may sleep and take time to restart.
+
+The test server uses preview_site:app with one worker. Select Buyer to offer on demo maize, then Farmer → Offers to reply. Select Admin to test approvals and prices. Each browser gets a separate temporary database. Use fictional information only. Cookies are required. The server clears demo records on restart and disables real SMS and billed AI calls. This test mode cannot support a real marketplace.
+
+## Persistent deployment
+
+The included Render Blueprint uses a **paid** single-instance service and persistent disk. Review prices before provisioning. Import render-production.yaml from the repository in Render, configure the variables below securely and check the assigned HTTPS domain from a phone. No public deployment is implied by this file. Static-only hosting or a serverless ephemeral disk would lose data.
+
+- Set HTTPS_ONLY=1 behind an HTTPS-only ingress that redirects HTTP. Set ADMIN_PHONES to two trusted +251 mobile numbers separated by a comma without spaces. The first two successful registrations are admins. Register both before inviting others. Keep non-HTTPS development servers private.
+- AFROMESSAGE_TOKEN authorizes SMS. Depending on gateway configuration, set AFROMESSAGE_FROM and AFROMESSAGE_SENDER for the approved identifier and sender. Test delivery to both carriers before rollout.
+- OPENAI_API_KEY enables billed analysis through api.openai.com. Photos are resized and sent to OpenAI. Advice is stored privately, scan images are not retained on the server. Marketplace photos are public. Use local professional advice for severe symptoms.
+- Browser forecasts use [Open-Meteo](https://open-meteo.com/), CC BY 4.0, cached for two hours. Check service terms before commercial use.
+- ETHIO_DATA points to private persistent storage (default instance/). Keep the SQLite database, session key and JPEGs outside the public static directory. Stop writes and back up that directory weekly to protected storage. Test restoration before launch. Preserve the key between restarts. Do not commit credentials or data.
+- Before a public pilot, configure proxy-level rate limits, check provider delivery and costs, obtain local language and privacy review, and verify retention, deletion and cross-border hosting obligations. Existing username-only records, if any, require trusted migration to verified phones. No legacy password endpoint is enabled.
+- Static assets are cached on HTTPS or localhost. Bump the cache version in static/sw.js when updating them. With consent, an open signed-in page can queue listings and scans in IndexedDB. Keep the page open or revisit with the same account to retry. Avoid shared devices. Live browsing, account changes and analysis require connectivity.
+
+Icons from Lucide and Google Noto Emoji via @svgmoji/noto. See static license files. Noto Emoji graphics are licensed under Apache 2.0.
