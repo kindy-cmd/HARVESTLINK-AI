@@ -80,13 +80,21 @@ function changeLanguage(i) {
   render();
 }
 const privacy = () =>
-  "<small>" +
-  t(
-    "We use your number for account access. Admins see profiles. Listings are public. Messages go to trading partners. AI photos are sent abroad for analysis.",
-    "ስልክዎ ለመለያ ማረጋገጫ ያገለግላል። አስተዳዳሪዎች መገለጫዎን ያያሉ። ምርቶች ለሁሉም ይታያሉ። መልእክቶች ለገበያ አጋር ይላካሉ። ፎቶዎች ለትንታኔ ወደ ውጭ ይላካሉ።",
-    "Lakkoofsa bilbilaa seensaaf fayyadamna. Bulchitoonni odeeffannoo keessan ilaalu. Beeksisni uummataaf mul’ata. Ergaan gara nama daldala keessaniitti deema. Suuraan AI qorannoof biyya alaatti ergama.",
-  ) +
-  "</small>";
+  state.passwordAccounts
+    ? "<small>" +
+      t(
+        "Your username and listings are public. Admins see your profile. Messages are shared with trading partners. Use a unique password and keep your recovery code private.",
+        "ስምና ምርቶችዎ ለሁሉም ይታያሉ። የይለፍ ቃልና ኮድዎን በሚስጥር ይያዙ።",
+        "Maqaan kee fi beeksisni kee uummataaf mul’atu. Jecha darbii fi koodii kee iccitiin eegi.",
+      ) +
+      "</small>"
+    : "<small>" +
+      t(
+        "We use your number for account access. Admins see profiles. Listings are public. Messages go to trading partners. AI photos are sent abroad for analysis.",
+        "ስልክዎ ለመለያ ማረጋገጫ ያገለግላል። አስተዳዳሪዎች መገለጫዎን ያያሉ። ምርቶች ለሁሉም ይታያሉ። መልእክቶች ለገበያ አጋር ይላካሉ። ፎቶዎች ለትንታኔ ወደ ውጭ ይላካሉ።",
+        "Lakkoofsa bilbilaa seensaaf fayyadamna. Bulchitoonni odeeffannoo keessan ilaalu. Beeksisni uummataaf mul’ata. Ergaan gara nama daldala keessaniitti deema. Suuraan AI qorannoof biyya alaatti ergama.",
+      ) +
+      "</small>";
 const phone = () =>
   field(
     "phone",
@@ -119,6 +127,14 @@ async function switchSample(id) {
   go(id === 3 ? 6 : 0);
 }
 function account() {
+  if (state.offline)
+    return notice(
+      t(
+        "Reconnect to sign in.",
+        "ለመግባት ግንኙነትዎን ያረጋግጡ።",
+        "Seenuuf intarneetii barbaachisa.",
+      ),
+    );
   if (state.preview && !state.me)
     return modal(
       "Choose a test account",
@@ -127,6 +143,7 @@ function account() {
         .join(""),
     );
   if (state.me) return go(5);
+  if (state.passwordAccounts) return passwordScreen();
   let login = t("Sign in", "ግባ");
   modal(
     login,
@@ -216,16 +233,23 @@ function dashboard() {
     return market();
   }
   let mine = state.items.filter((x) => x.owner === u.id);
-  main.innerHTML = `<section class="panel"><div class="row"><h2>${esc(u.name)}</h2>${btn("↻", "load()")}</div><p>${esc(u.role)} · ${esc(u.district)} · ${u.admin ? "Administrator" : u.approved ? "Approved" : "Posting pending approval"}</p><div class="actions">${btn(t("Profit", "ትርፍ"), "go(3)")}${btn(t("Offers", "ቅናሾች"), "go(4)")}${u.admin ? btn("Admin panel", "go(6)", "user", "primary") : ""}</div><h3>${t("My listings", "የእኔ ምርቶች", "Beeksisa koo")}</h3>${mine.map((x) => btn(esc(x.title) + " · " + money(x.price), "detail(" + x.id + ")")).join("") || "—"}</section>
-<section class="panel"><h3>${t("Messages", "መልዕክቶች")}</h3>${state.messages.map((x) => "<p>" + esc(x.title) + " · " + esc(x.name) + " · " + date(x.stamp) + "</p>" + esc(x.body) + (x.sender !== u.id ? btn("Reply", "message(" + x.item + "," + x.sender + ")") : "")).join("") || "—"}</section>
-<section class="panel"><h3>${t("Diagnosis history", "የምርመራ ታሪክ", "Seenaa qorannoo")}</h3>${state.history.map((x) => "<details><summary>" + date(x.stamp) + "</summary>" + esc(x.result) + "</details>").join("") || "—"}</section><section class="panel">${privacy()}${form("logout", "", t("Sign out", "ውጣ"))}</section>`;
+  main.innerHTML = `<section class="panel"><div class="row"><h2>${esc(u.name)}</h2>${btn("↻", "load()")}</div><p>${esc(u.role)} · ${esc(u.district)} · ${u.admin ? t("Administrator", "አስተዳዳሪ", "Bulchaa") : u.approved ? t("Approved", "ጸድቋል", "Hayyamame") : u.role === "buyer" ? t("Buyer", "ገዢ") : t("Posting pending approval", "ፈቃድ በመጠባበቅ ላይ", "Hayyama eeggachaa jira")}</p><div class="actions">${btn(t("Profit", "ትርፍ"), "go(3)")}${btn(t("Offers", "ቅናሾች"), "go(4)")}${u.admin ? btn("Admin panel", "go(6)", "user", "primary") : ""}</div><h3>${t("Saved listings", "የተቀመጡ ምርቶች", "Beeksisa kuufame")}</h3>${
+    state.items
+      .filter((x) => state.saved.includes(x.id))
+      .map((x) =>
+        btn(esc(x.title) + " · " + money(x.price), "detail(" + x.id + ")"),
+      )
+      .join("") || "—"
+  }<h3>${t("My listings", "የእኔ ምርቶች", "Beeksisa koo")}</h3>${mine.map((x) => btn(esc(x.title) + " · " + money(x.price), "detail(" + x.id + ")")).join("") || "—"}</section>
+<section class="panel"><h3>${t("Messages", "መልዕክቶች")}</h3>${state.messages.map((x) => "<p>" + esc(x.title) + " · " + esc(x.name) + " · " + date(x.stamp) + "</p>" + esc(x.body) + (x.sender !== u.id ? btn(t("Reply", "መልስ", "Deebisi"), "message(" + x.item + "," + x.sender + ")") : "")).join("") || "—"}</section>
+<section class="panel"><h3>${t("Diagnosis history", "የምርመራ ታሪክ", "Seenaa qorannoo")}</h3>${state.history.map((x) => "<details><summary>" + date(x.stamp) + "</summary>" + esc(x.result) + "</details>").join("") || "—"}${state.history.length ? form("eraseHistory", '<label class="check"><input type="checkbox" required>Confirm deletion</label>', "Erase history") : ""}</section><section class="panel">${privacy()}${form("logout", "", t("Sign out", "ውጣ"))}</section>`;
 }
 function admin() {
   if (!state.me?.admin) {
     page = 0;
     return market();
   }
-  main.innerHTML = `<section class="panel"><h2>Admin panel</h2><input type="search" placeholder="Name, phone or woreda" oninput="members(this.value)"><div id="members"></div></section><section class="panel"><h3>Record market price</h3>${form("price", field("crop", "Crop") + field("region", "Region") + price() + field("source", "Source"), "Save snapshot")}${snapshots(true)}</section><section class="panel"><h3>Audit log</h3>${state.audit.map((x) => "<p>" + date(x.stamp) + " · " + (x.actor || "Self service") + " · " + esc(x.action) + " · #" + esc(x.target) + "</p>").join("")}</section>`;
+  main.innerHTML = `<section class="panel"><h2>Admin panel</h2><div class="stats"><div><strong>${state.members.length}</strong>Members</div><div><strong>${state.members.filter((x) => !x.approved).length}</strong>Pending</div><div><strong>${state.items.length}</strong>Listings</div></div>${reports()}<h3>Accounts</h3><input type="search" placeholder="Name, phone or woreda" oninput="members(this.value)"><div id="members"></div></section><section class="panel"><h3>Record market price</h3>${form("price", field("crop", "Crop") + field("region", "Region") + price() + field("source", "Source"), "Save snapshot")}${snapshots(true)}</section><section class="panel"><h3>Audit log</h3>${state.audit.map((x) => "<p>" + date(x.stamp) + " · " + (x.actor || "Self service") + " · " + esc(x.action) + " · #" + esc(x.target) + "</p>").join("")}</section>`;
   members("");
 }
 function members(q) {
@@ -238,7 +262,7 @@ function members(q) {
     )
     .map(
       (x) =>
-        `<details><summary>#${x.id} ${esc(x.name)} · ${x.approved ? "Approved" : "Pending"}</summary>${esc([x.role, x.phone, x.district].join(" · "))}${x.approved ? "" : form("approve", "", "Approve", x.id)}${x.available ? "Review after " + date(x.available) : ""}${x.admin ? "" : form("assist", '<label><input type="checkbox" required> I verified identity in person. Send a code to the new number.</label>' + phone(), "Authorize replacement SIM", x.id)}</details>`,
+        `<details><summary>#${x.id} ${esc(x.name)} · ${x.approved ? "Approved" : "Pending"}</summary>${esc([x.role, x.phone, x.district].join(" · "))}${x.approved ? (x.admin ? "" : form("revoke", "", "Revoke posting approval", x.id)) : form("approve", "", "Approve", x.id)}${x.available ? "Review after " + date(x.available) : ""}${x.admin || state.passwordAccounts || state.preview ? "" : form("assist", '<label><input type="checkbox" required> I verified identity in person. Send a code to the new number.</label>' + phone(), "Authorize replacement SIM", x.id)}</details>`,
     )
     .join("");
 }
@@ -295,6 +319,7 @@ async function queueAction(action, data) {
   await pendingStore("put", {
     id: data.get("ref"),
     uid: state.me.id,
+    scope: state.shared ? "shared" : "local",
     action,
     fields: Array.from(data.entries()),
   });
@@ -306,7 +331,11 @@ async function flushQueue() {
   try {
     let changed = false;
     for (let job of await pendingStore("getAll")) {
-      if (job.uid !== state.me?.id || !["sell", "scan"].includes(job.action))
+      if (
+        job.scope !== (state.shared ? "shared" : "local") ||
+        job.uid !== state.me?.id ||
+        !["sell", "scan"].includes(job.action)
+      )
         continue;
       let body = new FormData();
       for (let [k, v] of job.fields) body.append(k, v);
@@ -334,3 +363,323 @@ async function flushQueue() {
   }
 }
 window.addEventListener("online", () => load());
+
+function passwordScreen(mode = "signin") {
+  const join = mode === "join",
+    owner = mode === "owner",
+    reset = mode === "restore";
+  const title = owner
+    ? t("Activate owner account", "የባለቤት መለያ ያግብሩ", "Herrega abbaa hojii bani")
+    : join
+      ? t("Create account", "ይመዝገቡ")
+      : reset
+        ? t("Reset password", "የይለፍ ቃል ይቀይሩ", "Jecha darbii haaromsi")
+        : t("Sign in", "ግባ");
+  const username = owner
+    ? "<label>" +
+      t("Owner", "ባለቤት", "Abbaa") +
+      '<select name="name"><option>Kindye Derjew</option><option>Nahom Zeme</option></select></label>'
+    : field(
+        "name",
+        t("Username", "የተጠቃሚ ስም", "Maqaa fayyadamaa"),
+        "text",
+        'autocomplete="username"',
+      );
+  const credentials = field(
+    "password",
+    mode === "signin"
+      ? t("Password", "የይለፍ ቃል", "Jecha darbii")
+      : t(
+          "New password (10+ characters)",
+          "አዲስ የይለፍ ቃል (10+)",
+          "Jecha darbii haaraa (10+)",
+        ),
+    "password",
+    'minlength="10" maxlength="128" autocomplete="' +
+      (mode === "signin" ? "current-password" : "new-password") +
+      '"',
+  );
+  const profile = join
+    ? "<label>" +
+      t("Role", "ድርሻ", "Gahee") +
+      '<select name="role"><option value="farmer">' +
+      t("Farmer", "ገበሬ") +
+      '</option><option value="buyer">' +
+      t("Buyer", "ገዢ") +
+      '</option><option value="feed_trader">' +
+      t("Feed trader", "መኖ ነጋዴ") +
+      "</option></select></label>" +
+      optional("district", t("Woreda", "ወረዳ")) +
+      optional("crop", t("Primary crop", "ዋና ሰብል"))
+    : owner
+      ? '<input type="hidden" name="role" value="farmer">' +
+        field(
+          "activation",
+          t("Private setup code", "የማግበሪያ ኮድ", "Koodii dhuunfaa"),
+          "password",
+          'autocomplete="off"',
+        )
+      : reset
+        ? field(
+            "recovery",
+            t("Recovery code", "የመልሶ ማግኛ ኮድ", "Koodii deebisuu"),
+            "password",
+            'autocomplete="off"',
+          )
+        : "";
+  modal(
+    title,
+    form(owner ? "join" : mode, username + profile + credentials, title) +
+      '<div class="actions">' +
+      (mode === "signin"
+        ? btn(t("Create account", "ይመዝገቡ"), "passwordScreen('join')") +
+          btn(
+            t("Forgot password", "የይለፍ ቃል ረሳሁ", "Jecha darbii dagadhe"),
+            "passwordScreen('restore')",
+            "",
+            "plain",
+          ) +
+          btn(
+            t("Owner setup", "የባለቤት መለያ", "Abbaa hojii"),
+            "passwordScreen('owner')",
+            "",
+            "plain",
+          )
+        : btn(t("Sign in", "ግባ"), "passwordScreen()")) +
+      "</div>" +
+      privacy(),
+  );
+}
+function recoveryNotice(code) {
+  modal(
+    t(
+      "Save your recovery code",
+      "የመልሶ ማግኛ ኮድዎን ያስቀምጡ",
+      "Koodii deebisuu olkaa’i",
+    ),
+    "<p>" +
+      t(
+        "Write this down privately. It is shown once and replaces any previous code. You need it if you forget your password.",
+        "በሚስጥር ያስቀምጡ። አንድ ጊዜ ብቻ ይታያል። የይለፍ ቃል ቢረሱ ያስፈልጋል።",
+        "Dhuunfatti barreessi. Al tokko qofa mul’ata. Jecha darbii yoo dagatte si barbaachisa.",
+      ) +
+      '</p><code class="secret">' +
+      esc(code) +
+      "</code>" +
+      btn(t("I've saved it", "አስቀምጫለሁ", "Olkaa’eera"), "go(5)", "", "primary"),
+  );
+  dialog.onclose = () => {
+    dialog.replaceChildren();
+    load();
+  };
+}
+function listingMenu(x) {
+  const saved = state.saved.includes(x.id);
+  let html = form(
+    saved ? "unsave" : "save",
+    "",
+    saved
+      ? t("Remove bookmark", "ከተቀመጡት አስወግድ", "Kuusaa keessaa haqi")
+      : t("Save listing", "ምርት አስቀምጥ", "Beeksisa olkaa’i"),
+    x.id,
+  );
+  if (x.owner === state.me.id) {
+    html +=
+      "<details><summary>" +
+      t("Edit listing", "ምርት ያስተካክሉ", "Beeksisa sirreessi") +
+      "</summary>" +
+      form(
+        "edit",
+        field(
+          "kg",
+          t("Quantity (kg)", "ክብደት (ኪሎ)"),
+          "number",
+          'value="' + x.kg + '"',
+        ) +
+          field(
+            "price",
+            t("Price per kg (ETB)", "በኪሎ ዋጋ (ብር)"),
+            "number",
+            'value="' + x.price + '"',
+          ) +
+          '<textarea name="notes" maxlength="400">' +
+          esc(x.notes) +
+          "</textarea>",
+        t("Update listing", "አዘምን", "Haaromsi"),
+        x.id,
+      ) +
+      "</details>";
+  } else {
+    html +=
+      "<details><summary>" +
+      t("Report listing", "ሪፖርት ያድርጉ", "Gabaasi") +
+      "</summary>" +
+      form(
+        "report",
+        field("reason", t("Reason", "ምክንያት", "Sababa")),
+        t("Send report", "ላክ", "Gabaasa ergi"),
+        x.id,
+      ) +
+      "</details>";
+  }
+  return html;
+}
+function aiForm() {
+  if (!state.ai)
+    return (
+      "<p>" +
+      t(
+        "AI is unavailable. Use the guide below.",
+        "AI አይገኝም። የታችኛውን ምክር ይመልከቱ።",
+      ) +
+      "</p>"
+    );
+  if (!state.me) return btn(t("Sign in", "ግባ"), "account()");
+  const gemini = state.ai === "Gemini";
+  if (gemini && !state.me.approved)
+    return t(
+      "Account approval required for AI.",
+      "ለ AI የመለያ ፈቃድ ያስፈልጋል።",
+      "AI fayyadamuuf hayyamni barbaachisa.",
+    );
+  const consent =
+    '<label class="check"><input type="checkbox" name="consent" value="yes" required>' +
+    (gemini
+      ? t(
+          "I am 18 or older and agree to send this to Google Gemini. Free requests may be reviewed and used to improve products. Do not include personal data.",
+          "ዕድሜዬ 18 ወይም ከዚያ በላይ ነው። ወደ Google Gemini ለመላክ ተስማምቻለሁ። ጥያቄው ለማሻሻያ ሊውል ይችላል። የግል መረጃ አያካትቱ።",
+          "Umriin koo waggaa 18 fi isaa ol. Gara Google Gemini erguuf walii galeera. Gaaffiin fooyya’iinsaaf ooluu danda’a. Odeeffannoo dhuunfaa hin dabaliin.",
+        )
+      : t(
+          "Send photo to OpenAI without personal details.",
+          "ፎቶውን ወደ OpenAI ላክ።",
+          "Suuraa gara OpenAI ergi.",
+        )) +
+    "</label>";
+  return (
+    form(
+      "scan",
+      optional("crop", t("Primary crop", "ዋና ሰብል")) + photo(true) + consent,
+      t("Analyze photo", "ፎቶ መርምር"),
+    ) +
+    (gemini
+      ? "<details><summary>" +
+        t(
+          "Ask a farming question",
+          "የግብርና ጥያቄ ይጠይቁ",
+          "Gaaffii qonnaa gaafadhu",
+        ) +
+        "</summary>" +
+        form(
+          "ask",
+          '<textarea required name="question" maxlength="600" rows="4"></textarea>' +
+            consent,
+          t("Ask Gemini", "Gemini ይጠይቁ", "Gemini gaafadhu"),
+        ) +
+        "</details>"
+      : "")
+  );
+}
+function reports() {
+  return (
+    "<h3>" +
+    t("Listing reports", "የምርት ሪፖርቶች", "Gabaasa beeksisaa") +
+    " · " +
+    state.flags.length +
+    "</h3>" +
+    state.flags
+      .map(
+        (f) =>
+          "<details><summary>" +
+          esc(f.title) +
+          " · #" +
+          f.item +
+          "</summary>" +
+          esc(f.reason) +
+          "<p>" +
+          date(f.stamp) +
+          "</p>" +
+          (state.items.some((x) => x.id === f.item)
+            ? btn("Review listing", "detail(" + f.item + ")")
+            : "") +
+          form("dismiss", "", "Dismiss all reports for this listing", f.item) +
+          "</details>",
+      )
+      .join("")
+  );
+}
+function options() {
+  const change = (key, l) =>
+    btn(
+      (localStorage[key] === "1" ? "✓ " : "") + l,
+      "toggleOption('" + key + "')",
+    );
+  modal(
+    t("Website preferences", "የድር ገጽ ምርጫ", "Filannoo marsariitii"),
+    '<div class="actions">' +
+      change(
+        "lite",
+        t("Hide listing images", "የምርት ፎቶዎችን ደብቅ", "Suuraa dhoksi"),
+      ) +
+      change("night", t("Dark mode", "ጨለማ ገጽታ", "Haala dukkanaa")) +
+      "</div>" +
+      privacy(),
+  );
+}
+function toggleOption(key) {
+  localStorage[key] = localStorage[key] === "1" ? "0" : "1";
+  dialog.close();
+  render();
+}
+function academy() {
+  const tips = [
+    [
+      t("Soil and planting", "አፈርና ዘር", "Biyyee fi facaasa"),
+      t(
+        "Check drainage before planting. Ask the local extension office about sowing dates and varieties for your altitude. Use a soil test to plan fertilizer.",
+        "ከመዝራት በፊት የውሃ ፍሳሽን ያረጋግጡ። ስለ ዘር ወቅትና ዝርያ የአካባቢውን ባለሙያ ያማክሩ። ለማዳበሪያ እቅድ አፈር ያስመርምሩ።",
+        "Facaasuu dura yaa’a bishaanii ilaali. Yeroo facaasaafi sanyii naannoo keetiif ta’u ogeessa qonnaa gaafadhu. Xaa’oo karoorfachuuf biyyee qorachiisi.",
+      ),
+    ],
+    [
+      t("Water management", "የውሃ አጠቃቀም", "Bulchiinsa bishaanii"),
+      t(
+        "Check soil moisture near the roots. When irrigation is needed, water early and direct water to the soil. Check for pooling after heavy rain.",
+        "በሥሩ አጠገብ እርጥበት ይፈትሹ። ውሃ ካስፈለገ በጠዋት አፈሩ ላይ ያጠጡ። ከከባድ ዝናብ በኋላ ውሃ መተኛቱን ይመልከቱ።",
+        "Jiidhina biyyee hundee biratti ilaali. Yoo barbaachise ganama biyyee irratti bishaan kenni. Rooba cimaa booda bishaan kuufamuu ilaali.",
+      ),
+    ],
+    [
+      t("Storing grain", "የእህል ክምችት", "Kuusaa midhaanii"),
+      t(
+        "Dry grain on a clean surface. Check safe moisture levels for the crop before bagging. Keep bags off the ground, inspect regularly and separate damaged grain.",
+        "እህልን በንጹህ ቦታ ያድርቁ። ከማሸግ በፊት የእርጥበት መጠን ያረጋግጡ። ከረጢቶችን ከመሬት ከፍ ያድርጉ። የተበላሸ እህል ይለዩ።",
+        "Midhaan bakka qulqulluu irratti gogsi. Keessa kaa’uu dura jiidhina isaa mirkaneessi. Qalqalloo lafa irraa ol kaa’i. Midhaan miidhame adda baasi.",
+      ),
+    ],
+    [
+      t("Selling safely", "የግብይት ደህንነት", "Nageenya daldalaa"),
+      t(
+        "Agree on quality, quantity, collection and transport costs. Check payment directly with your provider. Never send a PIN, recovery code or setup code in a message.",
+        "በጥራት፣ በመጠንና በመጓጓዣ ወጪ ላይ ይስማሙ። ክፍያውን ያረጋግጡ። የግል ኮድ በመልእክት አይላኩ።",
+        "Qulqullina, baay’inaa fi baasii geejjibaa irratti walii galaa. Kaffaltii mirkaneessaa. Koodii dhuunfaa ergaadhaan hin erginaa.",
+      ),
+    ],
+  ];
+  return (
+    '<section class="panel"><h2>' +
+    t("EthioFarm Academy", "የእርሻ ትምህርት", "Barnoota qonnaa") +
+    "</h2>" +
+    tips
+      .map(
+        ([title, text]) =>
+          "<details><summary>" +
+          title +
+          "</summary><p>" +
+          text +
+          "</p></details>",
+      )
+      .join("") +
+    "</section>"
+  );
+}

@@ -1,5 +1,6 @@
 import os, re, secrets, time, sqlite3, json, urllib.request, hmac
 import jwt
+import storage, psycopg
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from flask import g, request, abort, current_app, jsonify
@@ -22,10 +23,13 @@ def migrate(db):
         "version integer default 0",
         "answer text",
         "joined integer",
+        "recovery text",
     ]:
         if col.split()[0] not in cols:
             db.execute("alter table users add column " + col)
     db.executescript("""
+    create table if not exists favorites(owner integer,item integer,primary key(owner,item));
+    create table if not exists flags(item integer, reporter integer, reason text, stamp integer,primary key(item,reporter));
     create unique index if not exists phones on users(phone);
     create table if not exists codes(phone text primary key,purpose text,digest text,expires integer,target integer);
     create table if not exists attempts(bucket text,stamp integer);
@@ -65,8 +69,14 @@ def verify(digest, secret):
 
 def limit(bucket, n):
     q = g.db.execute
+    storage.serialize(g.db, 901216)
     q("delete from attempts where stamp<?", (now() - 900,))
-    if q("select count(*) from attempts where bucket=?", (bucket,)).fetchone()[0] >= n:
+    if (
+        q(
+            "select count(*) as total from attempts where bucket=?", (bucket,)
+        ).fetchone()["total"]
+        >= n
+    ):
         abort(429, "Try again in 15 minutes")
     q("insert into attempts values(?,?)", (bucket, now()))
     g.db.commit()
@@ -91,13 +101,13 @@ def identify():
         g.uid = g.me["id"]
 
 
-def signin(user):
+def signin(user, recovery=None):
     token = jwt.encode(
         dict(sub=str(user["id"]), exp=now() + 43200, version=user["version"]),
         current_app.secret_key,
         algorithm="HS256",
     )
-    res = jsonify(ok=True)
+    res = jsonify(ok=True, recovery=recovery)
     res.set_cookie(
         "farm",
         token,
@@ -140,7 +150,7 @@ def digest(num, code):
 def issue(num, purpose, target):
     code = f"{secrets.randbelow(1000000):06}"
     g.db.execute(
-        "insert or replace into codes values(?,?,?,?,?)",
+        "insert into codes values(?,?,?,?,?) on conflict(phone) do update set purpose=excluded.purpose,digest=excluded.digest,expires=excluded.expires,target=excluded.target",
         (num, purpose, digest(num, code), now() + 300, target),
     )
     sms(
@@ -152,7 +162,10 @@ def issue(num, purpose, target):
 
 
 def log(action, target):
-    g.db.execute("insert into logs values(?,?,?,?)", (g.uid, action, target, now()))
+    g.db.execute(
+        "insert into logs(actor,action,target,stamp) values(?,?,?,?)",
+        (g.uid, action, target, now()),
+    )
 
 
 def auth(action, field):
@@ -166,7 +179,7 @@ def auth(action, field):
     num = phone()
     limit("ip" + str(request.remote_addr), 60)
     limit(action + num, 3 if action in ("otp", "review", "assist") else 6)
-    q("begin immediate")
+    storage.serialize(g.db, 901215)
     user = q("select * from users where phone=?", (num,)).fetchone()
     if action == "login":
         if not user or not verify(user["password"], pin()):
@@ -175,7 +188,10 @@ def auth(action, field):
     if action == "review":
         if not user or not verify(user["answer"], field("answer").casefold()):
             abort(403, "Unable to verify answer")
-        q("insert or ignore into reviews values(?,?)", (user["id"], now() + 86400))
+        q(
+            "insert into reviews values(?,?) on conflict do nothing",
+            (user["id"], now() + 86400),
+        )
         sms(
             num,
             "EthioFarm recovery review requested. Contact your cooperative if this was not you.",
@@ -194,7 +210,7 @@ def auth(action, field):
         review = q(
             "select available from reviews where target=?", (target["id"],)
         ).fetchone()
-        if review and review[0] > now():
+        if review and review["available"] > now():
             abort(403, "Wait for the 24-hour review period")
         log("in-person recovery approval", target["id"])
         return issue(num, "assist", target["id"])
@@ -218,7 +234,7 @@ def auth(action, field):
         role = field("role")
         if role not in ("farmer", "buyer", "feed_trader"):
             abort(400)
-        admin = num in OWNERS
+        admin = int(num in OWNERS)
         name = OWNERS.get(num) or field("name", 32)
         if not admin and name.casefold() in {n.casefold() for n in OWNERS.values()}:
             abort(409, "This display name belongs to a website owner")
@@ -240,7 +256,7 @@ def auth(action, field):
                     now(),
                 ),
             )
-        except sqlite3.IntegrityError:
+        except (sqlite3.IntegrityError, psycopg.IntegrityError):
             abort(409, "Choose a different display name or phone")
     else:
         target = record["target"]
@@ -266,6 +282,10 @@ def extra():
     data = dict(prices=rows("select * from prices order by stamp desc limit 100"))
     if g.me:
         data.update(
+            saved=[
+                x["item"]
+                for x in rows("select item from favorites where owner=?", g.uid)
+            ],
             history=rows(
                 "select * from diagnoses where owner=? order by stamp desc limit 20",
                 g.uid,
@@ -278,9 +298,12 @@ def extra():
         )
         if g.me["admin"]:
             data.update(
+                flags=rows(
+                    "select flags.*,title from flags join items on items.id=flags.item order by stamp desc limit 100"
+                ),
                 members=rows(
                     "select id,name,phone,role,district,approved,admin,available from users left join reviews on users.id=target"
                 ),
-                audit=rows("select * from logs order by rowid desc limit 100"),
+                audit=rows("select * from logs order by stamp desc limit 100"),
             )
     return data

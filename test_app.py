@@ -4,6 +4,21 @@ from PIL import Image
 
 temp = tempfile.TemporaryDirectory()
 os.environ["ETHIO_DATA"] = temp.name
+for key in (
+    "DATABASE_URL",
+    "SUPABASE_DB_PASSWORD",
+    "SESSION_SECRET",
+    "GEMINI_API_KEY",
+    "GEMINI_ADULT_PILOT",
+    "FREE_ACCOUNTS",
+    "HTTPS_ONLY",
+    "AFROMESSAGE_TOKEN",
+    "OPENAI_API_KEY",
+):
+    os.environ.pop(key, None)
+if os.getenv("ETHIO_TEST_PG"):
+    assert os.environ["ETHIO_TEST_PG"].startswith("postgresql:///ethio_test_")
+    os.environ["DATABASE_URL"] = os.environ["ETHIO_TEST_PG"]
 from app import app
 
 
@@ -203,3 +218,181 @@ class OwnerAccess(unittest.TestCase):
             me = state(c)["me"]
             self.assertEqual(me["admin"], int(bool(name)))
             self.assertEqual(me["name"], name or "Other")
+
+
+class Pilot(unittest.TestCase):
+    def setUp(self):
+        self.free = patch.dict(app.config, FREE_ACCOUNTS=True)
+        self.free.start()
+        self.addCleanup(self.free.stop)
+        self.codes = patch.dict(
+            os.environ, KINDYE_SETUP_CODE="K" * 32, NAHOM_SETUP_CODE="N" * 32
+        )
+        self.codes.start()
+        self.addCleanup(self.codes.stop)
+        self.seller = app.test_client()
+        self.buyer = app.test_client()
+
+    def register(self, client, name, role="farmer", **kwargs):
+        return client.post(
+            "/api/join",
+            headers={"X-EthioFarm": "1"},
+            data=dict(
+                name=name, role=role, lang="en", password="secret-password", **kwargs
+            ),
+        )
+
+    def test_status(self):
+        status = self.buyer.get("/status")
+        self.assertEqual(status.status_code, 200)
+        self.assertEqual(
+            status.json["mode"], "shared" if os.getenv("DATABASE_URL") else "local"
+        )
+        self.assertEqual(status.json["gemini"], "off")
+        self.assertNotIn("users", status.json)
+
+    def test_no_sms_or_admin_bypass(self):
+        self.assertEqual(self.register(self.buyer, "Nahom Zeme").status_code, 403)
+        self.assertEqual(
+            self.register(self.buyer, "kindye derjew", activation="N" * 32).status_code,
+            403,
+        )
+        post(self.buyer, "otp", 404)
+        post(self.buyer, "sample", 401)
+        self.assertIsNone(state(self.buyer)["me"])
+        self.register(self.buyer, "Guest", phone="0928231186", admin="1")
+        self.assertFalse(state(self.buyer)["me"]["admin"])
+        post(self.buyer, "approve", 403, id=1)
+        post(self.buyer, "sell", 403)
+
+    def test_reset_rotates_code_and_sessions(self):
+        first = self.register(self.buyer, "Trader").json["recovery"]
+        post(self.seller, "signin", name="Trader", password="secret-password")
+        post(
+            self.buyer,
+            "restore",
+            name="Trader",
+            recovery=first,
+            password="new password",
+        )
+        self.assertIsNone(state(self.seller)["me"])
+        post(self.seller, "signin", 401, name="Trader", password="secret-password")
+        post(
+            self.seller,
+            "restore",
+            403,
+            name="Trader",
+            password="other password",
+            recovery=first,
+        )
+        post(self.seller, "signin", name="Trader", password="new password")
+        self.assertNotIn("recovery", state(self.seller)["me"])
+
+    def test_shared_trade(self):
+        with patch("accounts.OWNERS", {"091": "Owner pilot"}), patch(
+            "free_accounts.INVITES",
+            {"091": "KINDYE_SETUP_CODE", "092": "NAHOM_SETUP_CODE"},
+        ):
+            res = self.register(self.seller, "Owner pilot", activation="K" * 32)
+            self.assertEqual(res.status_code, 200)
+            self.assertTrue(state(self.seller)["me"]["admin"])
+            self.assertEqual(
+                self.register(
+                    self.buyer, "Owner pilot", activation="K" * 32
+                ).status_code,
+                409,
+            )
+        self.register(self.buyer, "FeedPilot", "feed_trader")
+        member = state(self.buyer)["me"]["id"]
+        post(self.seller, "revoke", 403, id=state(self.seller)["me"]["id"])
+        post(self.seller, "approve", id=member)
+        listing = dict(
+            title="Straw",
+            kind="Feed",
+            kg=200,
+            price=7,
+            town="Adama",
+            ref="test-reference",
+        )
+        post(self.buyer, "sell", **listing, photo=image())
+        post(self.buyer, "sell", **listing)
+        items = [i for i in state(self.seller)["items"] if i["title"] == "Straw"]
+        self.assertEqual(len(items), 1)
+        item = items[0]
+        ident = item["id"]
+        with self.seller.get("/photos/" + item["image"]) as response:
+            self.assertEqual(response.status_code, 200)
+        post(self.seller, "save", id=ident)
+        self.assertIn(ident, state(self.seller)["saved"])
+        post(self.seller, "edit", 403, id=ident)
+        post(self.buyer, "edit", id=ident, kg=100, price=8)
+        post(self.seller, "offer", id=ident, price=7, contact="Test")
+        post(self.buyer, "edit", 409, id=ident, kg=120, price=10)
+        post(self.buyer, "report", id=ident, reason="review")
+        self.assertEqual(state(self.seller)["flags"][0]["item"], ident)
+        self.assertNotIn("flags", state(self.buyer))
+        post(self.seller, "dismiss", id=ident)
+        post(self.buyer, "remove", id=ident)
+        self.assertNotIn(ident, state(self.seller)["saved"])
+        post(self.seller, "revoke", id=member)
+        self.assertIsNone(state(self.buyer)["me"])
+        with self.seller.get("/photos/" + item["image"]) as response:
+            self.assertEqual(response.status_code, 404)
+
+    @patch("gemini.urllib.request.urlopen")
+    @patch.dict(os.environ, GEMINI_API_KEY="fake-key-for-tests")
+    def test_gemini(self, api):
+        with patch("accounts.OWNERS", {"093": "Owner Gemini"}), patch(
+            "free_accounts.INVITES",
+            {"093": "KINDYE_SETUP_CODE", "094": "NAHOM_SETUP_CODE"},
+        ):
+            self.register(self.seller, "Owner Gemini", activation="K" * 32)
+        post(self.seller, "scan", 503, consent="yes", photo=image())
+        api.assert_not_called()
+        with patch.dict(os.environ, GEMINI_ADULT_PILOT="1"):
+            self.register(self.buyer, "unapproved")
+            post(
+                self.buyer,
+                "ask",
+                403,
+                consent="yes",
+                question="How to store straw?",
+                lang="en",
+            )
+            post(self.seller, "ask", 400, question="What?", lang="en")
+            api.return_value.__enter__.return_value.read.return_value = b'{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"See an adviser."}]}}]}'
+            post(self.seller, "scan", photo=image(), lang="om", consent="yes")
+            request = api.call_args.args[0]
+            self.assertIn(b"Afaan Oromoo", request.data)
+            self.assertNotIn("fake-key", request.full_url)
+            self.assertEqual(
+                state(self.seller)["history"][0]["result"], "See an adviser."
+            )
+            post(
+                self.seller,
+                "ask",
+                question="Why do leaves dry?",
+                lang="en",
+                consent="yes",
+            )
+            self.assertEqual(len(state(self.seller)["history"]), 1)
+            post(self.seller, "eraseHistory")
+            self.assertEqual(state(self.seller)["history"], [])
+            api.side_effect = __import__("urllib.error").error.HTTPError(
+                "https://test", 429, "quota", {}, None
+            )
+            post(self.seller, "ask", 429, question="Rain?", lang="am", consent="yes")
+
+    @patch("storage.psycopg.connect")
+    @patch.dict(
+        os.environ,
+        DATABASE_URL="postgresql://postgres.project:[YOUR-PASSWORD]@aws-0-test.pooler.supabase.com:5432/postgres",
+        SUPABASE_DB_PASSWORD="special:/?#@pass",
+    )
+    def test_session_pooler_configuration(self, connect):
+        import storage
+
+        storage.postgres()
+        self.assertEqual(connect.call_args.kwargs["sslmode"], "verify-full")
+        self.assertEqual(connect.call_args.kwargs["password"], "special:/?#@pass")
+        self.assertNotIn("[YOUR-PASSWORD]", connect.call_args.args[0])

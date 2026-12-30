@@ -2,6 +2,10 @@
 
 Grade 11 agriculture website for Ethiopian farmers and buyers. See [the project proposal and defense notes](DEFENSE.md).
 
+## Shared market on the free plan
+
+Follow the [step-by-step Supabase, Render and optional Gemini guide](SETUP.md). The same Render entry point runs a temporary demo until DATABASE_URL is configured. A configured database failure stops startup instead of silently dropping into sample mode. The free shared deployment uses passwords, recovery codes and private owner setup. No SMS or paid AI provider is used. The school site should use the offline field guide with Gemini disabled.
+
 ## Run locally
 
 Use Python 3.12 and a browser. No installation on the farmer's phone is required.
@@ -10,10 +14,10 @@ Use Python 3.12 and a browser. No installation on the farmer's phone is required
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m unittest -v
-.venv/bin/gunicorn --no-control-socket --timeout 60 -b 127.0.0.1:8000 app:app
+.venv/bin/gunicorn --no-control-socket --timeout 60 -b 127.0.0.1:3000 preview_site:app
 ```
 
-Open port 8000 locally. Normal signup needs a configured SMS provider. For a private classroom rehearsal without provider accounts, run `.venv/bin/python demo.py` instead. Open port 8787 on the same computer. Use fictional phone numbers only. The terminal simulates incoming SMS, all records are temporary and AI is disabled. Never expose this simulator through hosting or tunnels. The tests use their own temporary database.
+Open port 3000 locally with no database variables for the sandbox. For local username testing with SQLite, run FREE_ACCOUNTS=1 .venv/bin/python app.py on loopback with private owner setup variables. For a private classroom rehearsal without provider accounts, run `.venv/bin/python demo.py` instead. Open port 8787 on the same computer. Use fictional phone numbers only. The terminal simulates incoming SMS, all records are temporary and AI is disabled. Never expose this simulator through hosting or tunnels. The tests use their own temporary database.
 
 ## Free test deployment
 
@@ -21,9 +25,9 @@ Open port 8000 locally. Normal signup needs a configured SMS provider. For a pri
 
 Use the default render.yaml blueprint and confirm the free plan. This is a setup link. Render assigns the live URL after account authorization and deployment. Free services may sleep and take time to restart.
 
-The test server uses preview_site:app with one worker. Select Buyer to offer on demo maize, then Farmer → Offers to reply. Select Admin to test approvals and prices. Each browser gets a separate temporary database. Use fictional information only. Cookies are required. The server clears demo records on restart and disables real SMS and billed AI calls. This test mode cannot support a real marketplace.
+With no DATABASE_URL configured, the test server uses preview_site:app with one worker. Select Buyer to offer on demo maize, then Farmer → Offers to reply. Select Admin to test approvals and prices. Each browser gets a separate temporary database. Use fictional information only. Cookies are required. The server clears demo records on restart and disables real SMS and billed AI calls. This test mode cannot support a real marketplace.
 
-## Persistent deployment
+## Legacy paid option (skip this for the free project)
 
 The included Render Blueprint uses a **paid** single-instance service and persistent disk. Review prices before provisioning. Import render-production.yaml from the repository in Render, configure the variables below securely and check the assigned HTTPS domain from a phone. No public deployment is implied by this file. Static-only hosting or a serverless ephemeral disk would lose data.
 

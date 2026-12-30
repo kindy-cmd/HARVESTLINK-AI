@@ -2,6 +2,7 @@ import os, sqlite3, secrets, io, base64, json, urllib.request
 from pathlib import Path
 from flask import Flask, request, g, abort, jsonify, send_from_directory
 import accounts as ac
+import storage, free_accounts, gemini
 from PIL import Image, ImageOps
 
 app = Flask(__name__)
@@ -15,32 +16,36 @@ if not key.exists():
     except FileExistsError:
         pass
 app.config.update(
-    SECRET_KEY=key.read_text(),
+    SECRET_KEY=os.getenv("SESSION_SECRET") or key.read_text(),
     MAX_CONTENT_LENGTH=6 * 1024**2,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("HTTPS_ONLY") == "1",
 )
 database = root / "farm.db"
-with sqlite3.connect(database) as conn:
-    conn.executescript("""
-    CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE COLLATE NOCASE,password TEXT,admin INTEGER);
-    CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY AUTOINCREMENT,owner INTEGER,title TEXT,town TEXT,kind TEXT,kg REAL,price REAL,notes TEXT,image TEXT);
-    CREATE TABLE IF NOT EXISTS offers(id INTEGER PRIMARY KEY AUTOINCREMENT,item INTEGER,buyer INTEGER,price REAL,turn INTEGER,status TEXT,contact TEXT,response TEXT);
-    """)
-    ac.migrate(conn)
-conn.close()
+app.config["FREE_ACCOUNTS"] = os.getenv("FREE_ACCOUNTS") == "1"
+shared = bool(os.getenv("DATABASE_URL"))
+if shared:
+    storage.initialize()
+else:
+    with sqlite3.connect(database) as conn:
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE COLLATE NOCASE,password TEXT,admin INTEGER);
+        CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY AUTOINCREMENT,owner INTEGER,title TEXT,town TEXT,kind TEXT,kg REAL,price REAL,notes TEXT,image TEXT);
+        CREATE TABLE IF NOT EXISTS offers(id INTEGER PRIMARY KEY AUTOINCREMENT,item INTEGER,buyer INTEGER,price REAL,turn INTEGER,status TEXT,contact TEXT,response TEXT);
+        """)
+        ac.migrate(conn)
+    conn.close()
 
 
 @app.before_request
 def setup():
     if request.method == "POST" and request.headers.get("X-EthioFarm") != "1":
         abort(403)
-    if request.endpoint in ("static", "index", "worker"):
+    if request.endpoint in ("static", "index", "worker", "status"):
         return
     folder = app.config.get("TEST_FOLDER")
     g.folder = folder() if folder else root
-    g.db = sqlite3.connect(g.folder / "farm.db", timeout=10)
-    g.db.row_factory = sqlite3.Row
+    g.db = storage.connect(g.folder)
     ac.identify()
 
 
@@ -76,6 +81,13 @@ def field(name, limit=60, optional=False):
     return value
 
 
+def identifier(key="id"):
+    value = field(key, 10)
+    if not value.isdecimal() or not 0 < int(value) < 2147483648:
+        abort(400)
+    return int(value)
+
+
 def number(name):
     try:
         n = round(float(field(name)), 2)
@@ -108,7 +120,44 @@ def index():
 def photos(name):
     if not name.endswith(".jpg"):
         abort(404)
+    if shared:
+        row = g.db.execute(
+            "select content from images where name=?", (name,)
+        ).fetchone()
+        if not row:
+            abort(404)
+        return (
+            row["content"],
+            200,
+            {"Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600"},
+        )
     return send_from_directory(g.folder, name)
+
+
+@app.get("/status")
+def status():
+    """Read-only readiness check. Never return connection strings or user data."""
+    mode = (
+        "shared" if shared else ("demo" if app.config.get("TEST_FOLDER") else "local")
+    )
+    if shared:
+        try:
+            db = storage.connect(root)
+            try:
+                db.execute("select id from users limit 1").fetchone()
+            finally:
+                db.close()
+        except (RuntimeError, storage.psycopg.Error):
+            return jsonify(mode=mode, database="unavailable"), 503
+    return (
+        jsonify(
+            mode=mode,
+            database="connected" if shared else "local",
+            gemini="configured" if gemini.enabled() else "off",
+        ),
+        200,
+        {"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api")
@@ -122,7 +171,7 @@ def state():
     offers = [
         dict(r)
         for r in g.db.execute(
-            """select offers.*,title,owner,kg,name as buyerName from offers join items on items.id=item join users on users.id=buyer where buyer=? or owner=? order by offers.id desc""",
+            """select offers.*,title,owner,kg,name as "buyerName" from offers join items on items.id=item join users on users.id=buyer where buyer=? or owner=? order by offers.id desc""",
             (g.uid, g.uid),
         )
     ]
@@ -132,7 +181,17 @@ def state():
             preview=bool(app.config.get("TEST_FOLDER")),
             items=items,
             offers=offers,
-            ai=bool(os.getenv("OPENAI_API_KEY")),
+            passwordAccounts=app.config["FREE_ACCOUNTS"],
+            shared=shared,
+            ai=(
+                "Gemini"
+                if gemini.enabled()
+                else (
+                    "OpenAI"
+                    if not app.config["FREE_ACCOUNTS"] and os.getenv("OPENAI_API_KEY")
+                    else None
+                )
+            ),
             **ac.extra(),
         ),
         200,
@@ -144,16 +203,31 @@ def state():
 def change(action):
     db = g.db
     q = db.execute
-    if action in ("otp", "verify", "login", "logout", "review", "assist"):
+    if action in (
+        "otp",
+        "verify",
+        "login",
+        "logout",
+        "review",
+        "assist",
+        "join",
+        "restore",
+        "signin",
+    ):
+        if app.config["FREE_ACCOUNTS"]:
+            return free_accounts.auth(action, field)
+        if action in ("join", "restore", "signin"):
+            abort(404)
         return ac.auth(action, field)
     if not g.me:
         abort(401)
     ac.limit("write" + str(g.uid), 100)
-    if action in ("approve", "price", "unprice"):
+    if action in ("approve", "revoke", "price", "unprice"):
         if not g.me["admin"]:
             abort(403)
         if action == "price":
-            ident = q(
+            ident = storage.insert_id(
+                db,
                 "insert into prices(crop,region,price,source,stamp) values(?,?,?,?,?)",
                 (
                     field("crop"),
@@ -162,19 +236,26 @@ def change(action):
                     field("source", 120),
                     ac.now(),
                 ),
-            ).lastrowid
+            )
         else:
-            ident = field("id")
+            ident = identifier()
             if action == "approve":
                 q("update users set approved=1 where id=?", (ident,))
+            elif action == "revoke":
+                if not q(
+                    "update users set approved=0,version=version+1 where id=? and admin=0",
+                    (ident,),
+                ).rowcount:
+                    abort(403)
             else:
                 q("delete from prices where id=?", (ident,))
         ac.log(action, ident)
         db.commit()
         return "OK"
     if action == "message":
-        ident = field("id")
-        recipient = field("recipient")
+        storage.serialize(db, 901218)
+        ident = identifier()
+        recipient = identifier("recipient")
         if not q(
             "select 1 from items where id=? and (owner=? or (owner=? and exists(select 1 from messages where item=? and sender=? and recipient=?)))",
             (ident, recipient, g.uid, ident, recipient, g.uid),
@@ -188,9 +269,17 @@ def change(action):
         return "OK"
     if request.form.get("queuedOwner", str(g.uid)) != str(g.uid):
         abort(403)
+    if action in ("scan", "ask") and (
+        gemini.enabled() or app.config["FREE_ACCOUNTS"] or action == "ask"
+    ):
+        return gemini.advise(action, field, photo)
     if action == "scan":
         ac.limit("scan" + str(g.uid), 10)
         return scan()
+    if action == "eraseHistory":
+        q("delete from diagnoses where owner=?", (g.uid,))
+        db.commit()
+        return "OK"
     if action == "sell":
         if not g.me["approved"] or g.me["role"] == "buyer":
             abort(403, "Only approved farmers and feed traders may publish")
@@ -198,7 +287,8 @@ def change(action):
         if (
             ref
             and not q(
-                "insert or ignore into submissions values(?,?)", (g.uid, ref)
+                "insert into submissions values(?,?) on conflict do nothing",
+                (g.uid, ref),
             ).rowcount
         ):
             return "OK"
@@ -219,15 +309,57 @@ def change(action):
         image = None
         if request.files.get("photo"):
             image = secrets.token_hex(16) + ".jpg"
-            (g.folder / image).write_bytes(photo())
+            if shared:
+                raw = photo()
+                storage.serialize(db, 901217)
+                used = q(
+                    "select coalesce(sum(octet_length(content)),0) as used from images"
+                ).fetchone()["used"]
+                if used + len(raw) > 100_000_000:
+                    abort(413, "Photo storage full. Publish without a photo.")
+                q("insert into images values(?,?)", (image, raw))
+            else:
+                (g.folder / image).write_bytes(photo())
         q(
             "insert into items(owner,title,town,kind,kg,price,notes,image) values(?,?,?,?,?,?,?,?)",
             (*values, image),
         )
     else:
-        db.execute("BEGIN IMMEDIATE")
-        ident = field("id")
-        if action in ("offer", "remove"):
+        storage.serialize(db, 901218)
+        ident = identifier()
+        if action in ("save", "unsave", "report", "dismiss", "edit"):
+            item = q("select * from items where id=?", (ident,)).fetchone()
+            if not item:
+                abort(404)
+            if action == "save":
+                q(
+                    "insert into favorites values(?,?) on conflict do nothing",
+                    (g.uid, ident),
+                )
+            elif action == "unsave":
+                q("delete from favorites where owner=? and item=?", (g.uid, ident))
+            elif action == "report":
+                q(
+                    "insert into flags values(?,?,?,?) on conflict do nothing",
+                    (ident, g.uid, field("reason", 250), ac.now()),
+                )
+            elif action == "dismiss":
+                if not g.me["admin"]:
+                    abort(403)
+                q("delete from flags where item=?", (ident,))
+                ac.log("reviewed listing", ident)
+            else:
+                if item["owner"] != g.uid or not g.me["approved"]:
+                    abort(403)
+                if q(
+                    "select 1 from offers where item=? and status!='Declined'", (ident,)
+                ).fetchone():
+                    abort(409, "Existing offers lock quantity and price.")
+                q(
+                    "update items set price=?,kg=?,notes=? where id=?",
+                    (number("price"), number("kg"), field("notes", 400, True), ident),
+                )
+        elif action in ("offer", "remove"):
             item = q("select * from items where id=?", (ident,)).fetchone()
             if not item:
                 abort(404)
@@ -235,11 +367,15 @@ def change(action):
                 if item["owner"] != g.uid and not g.me["admin"]:
                     abort(403)
                 ac.log("remove listing", ident)
+                q("delete from flags where item=?", (ident,))
+                q("delete from favorites where item=?", (ident,))
                 q("delete from messages where item=?", (ident,))
                 q("delete from offers where item=?", (ident,))
                 q("delete from items where id=?", (ident,))
+                if shared and item["image"]:
+                    q("delete from images where name=?", (item["image"],))
                 db.commit()
-                if item["image"]:
+                if not shared and item["image"]:
                     (g.folder / item["image"]).unlink(missing_ok=True)
                 return "OK"
             if q(
@@ -249,7 +385,7 @@ def change(action):
             if item["owner"] == g.uid:
                 abort(403)
             q(
-                "insert into offers values(null,?,?,?,?,'Pending',?,'')",
+                "insert into offers(item,buyer,price,turn,status,contact,response) values(?,?,?,?,'Pending',?,'')",
                 (ident, g.uid, number("price"), item["owner"], field("contact", 120)),
             )
         elif action in ("accept", "decline", "counter"):

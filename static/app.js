@@ -34,7 +34,9 @@ const examples = [
   ["Potatoes", "ድንች", "Holeta", 38, 150, "1F954", "#efd8ba"],
   ["White teff", "ነጭ ጤፍ", "Addis Ababa", 158, 100, "1F33E", "#e1eac4"],
 ];
+let sorting = "new";
 function items() {
+  if (state.shared) return [...state.items];
   return [
     ...state.items,
     ...examples.map(([en, ah, town, price, kg, pic, bg], i) => ({
@@ -57,10 +59,14 @@ async function load() {
     render();
     if (state.me) flushQueue();
   } catch {
-    state = { items: [], offers: [] };
+    state = { items: [], offers: [], offline: true };
     render();
     notice(
-      t("Offline. Only examples are available.", "ግንኙነት የለም። ምሳሌዎች ብቻ ይታያሉ።"),
+      t(
+        "Market unavailable. Showing examples only.",
+        "ግንኙነት የለም። ምሳሌዎች ብቻ ይታያሉ።",
+        "Gabaan hin argamu. Fakkeenya qofa.",
+      ),
     );
   }
 }
@@ -77,8 +83,24 @@ function go(n) {
   load();
 }
 function render() {
-  $("#owners").textContent = t("Owners and administrators", "ባለቤቶችና አስተዳዳሪዎች", "Abbootii fi bulchitoota marsariitii");
+  document.documentElement.classList.toggle(
+    "night",
+    localStorage.night === "1",
+  );
+  document.querySelector("#preferences").textContent = t(
+    "Preferences",
+    "ምርጫ",
+    "Filannoo",
+  );
+  $("#owners").textContent = t(
+    "Owners and administrators",
+    "ባለቤቶችና አስተዳዳሪዎች",
+    "Abbootii fi bulchitoota marsariitii",
+  );
   document.documentElement.lang = language();
+  const waiting = state.offers.filter(
+    (x) => x.status === "Pending" && x.turn === state.me?.id,
+  ).length;
   const labels = [
     t("Market", "ገበያ"),
     t("Crop doctor", "ሰብል"),
@@ -86,9 +108,32 @@ function render() {
     t("Profit", "ትርፍ"),
     t("Offers", "ቅናሾች"),
   ];
+  if (waiting) labels[4] += " (" + waiting + ")";
   $("header").innerHTML =
     `<div class="bar"><div class="logo" onclick="go(0)">${icon("sprout")}EthioFarm</div><nav>${labels.map((l, i) => btn(l, "go(" + i + ")", ["store", "scan-line", "cloud-sun", "calculator", "inbox"][i], i === page ? "active" : "")).join("")}</nav><div class="actions">${btn(language().toUpperCase(), "languages()", "globe", "plain")}${btn(state.me ? esc(state.me.name) : t("Sign in", "ግባ"), "account()", "user", "primary")}</div></div>`;
   [market, doctor, weather, profit, offers, dashboard, admin][page]();
+  if (state.offline)
+    main.insertAdjacentHTML(
+      "afterbegin",
+      '<p class="panel">' +
+        t(
+          "Live data unavailable. Examples only.",
+          "ምሳሌዎች ብቻ ይታያሉ።",
+          "Fakkeenya qofa.",
+        ) +
+        "</p>",
+    );
+  if (state.shared && page === 0)
+    $(".hero").insertAdjacentHTML(
+      "beforeend",
+      '<small class="shared">' +
+        t(
+          "Shared market · Listings visible across devices",
+          "የጋራ ገበያ",
+          "Gabaa waliinii",
+        ) +
+        "</small>",
+    );
   if (state.preview)
     main.insertAdjacentHTML(
       "afterbegin",
@@ -110,6 +155,22 @@ function market() {
   main.innerHTML = `<section class="hero"><div class="tag">${icon("leaf")}${t("ETHIOPIAN FARM MARKET", "የኢትዮጵያ የግብርና ገበያ")}</div><h1>${t("Farm to market.", "ከእርሻ ወደ ገበያ")}</h1><p>${t("Buy and sell crops and animal feed directly with farmers across Ethiopia.", "ሰብልና የእንስሳት መኖ ከአርሶ አደሮች ጋር በቀጥታ ይገበያዩ።")}</p><div class="actions">${btn(t("Sell produce", "ምርት ይሽጡ"), "sell()", "plus", "primary")}${btn(t("Compare prices", "ዋጋ ያነጻጽሩ"), "go(3)", "calculator")}</div></section>
 <div class="row tools"><h2>${t("Marketplace", "ገበያ")}</h2><div class="search">${icon("search")}<input type="search" value="${esc(query)}" placeholder="${t("Search crops or locations", "ሰብል ወይም ቦታ ይፈልጉ")}" oninput="query=this.value;cards()"></div></div>
 <div class="chips">${[t("All listings", "ሁሉም"), t("Crops", "ሰብል"), t("Animal feed", "መኖ")].map((l, i) => btn(l, "category=" + i + ";market()", ["", "wheat", "leaf"][i], category === i ? "primary" : "")).join("")}</div><details class="filters"><summary>${t("Filter by region and price", "በቦታና በዋጋ አጣራ", "Naannoo fi gatii")}</summary><div class="row"><input id="area" placeholder="Region / woreda" oninput="cards()"><input type="number" min="0" id="maximum" placeholder="Max ETB/kg" oninput="cards()"></div></details><div class="grid"></div>`;
+  const sort = document.createElement("select");
+  sort.setAttribute("aria-label", "Sort listings");
+  sort.innerHTML =
+    '<option value="new">' +
+    t("Newest", "አዲስ", "Haaraa") +
+    '</option><option value="low">' +
+    t("Lowest price", "ዝቅተኛ ዋጋ", "Gatii xiqqaa") +
+    '</option><option value="high">' +
+    t("Highest price", "ከፍተኛ ዋጋ", "Gatii guddaa") +
+    "</option>";
+  sort.value = sorting;
+  sort.onchange = () => {
+    sorting = sort.value;
+    cards();
+  };
+  $(".filters").append(sort);
   cards();
 }
 function cards() {
@@ -124,11 +185,25 @@ function cards() {
             .toLowerCase()
             .includes(query.toLowerCase().trim()),
       )
+      .sort((a, b) =>
+        sorting === "new"
+          ? 0
+          : sorting === "low"
+            ? a.price - b.price
+            : b.price - a.price,
+      )
       .map(
         (x) =>
-          `<article onclick="detail(${x.id})"><div class="art" style="--bg:${x.bg || "#deebce"}"><img loading="lazy" alt="" class="${x.image ? "" : "icon"}" src="${x.image ? "/photos/" + x.image : "/static/" + (x.pic || "1F33E") + ".svg"}"><b class="badge">${x.id < 0 ? t("Example", "ምሳሌ") : x.kind === "Feed" ? t("Feed", "መኖ") : t("Crop", "ሰብል")}</b></div><div class="body"><h3>${esc(x.title)}</h3><p>${icon("map-pin")}${esc(x.town)} · ${x.kg} kg</p><div class="row"><span><strong>${money(x.price)}</strong> / kg</span><button aria-label="View ${esc(x.title)}">${icon("arrow-right")}</button></div></div></article>`,
+          `<article tabindex="0" role="button" onkeydown="if(event.key==='Enter')detail(${x.id})" onclick="detail(${x.id})">${localStorage.lite === "1" ? "" : `<div class="art" style="--bg:${x.bg || "#deebce"}"><img loading="lazy" alt="" class="${x.image ? "" : "icon"}" src="${x.image ? "/photos/" + x.image : "/static/" + (x.pic || "1F33E") + ".svg"}"><b class="badge">${x.id < 0 ? t("Example", "ምሳሌ") : x.kind === "Feed" ? t("Feed", "መኖ") : t("Crop", "ሰብል")}</b></div>`}<div class="body">${localStorage.lite === "1" && x.id < 0 ? "<small>" + t("Example", "ምሳሌ") + "</small>" : ""}<h3>${esc(x.title)}</h3><p>${icon("map-pin")}${esc(x.town)} · ${x.kg} kg</p><div class="row"><span><strong>${money(x.price)}</strong> / kg</span><button aria-label="View ${esc(x.title)}">${icon("arrow-right")}</button></div></div></article>`,
       )
-      .join("") || t("No matches", "አልተገኘም");
+      .join("") ||
+    (state.shared && !state.items.length
+      ? t(
+          "No listings yet. Approved sellers can publish the first listing.",
+          "ምርት ገና አልተለጠፈም።",
+          "Beeksisni hin jiru.",
+        )
+      : t("No matches", "አልተገኘም", "Hin argamne"));
 }
 function modal(title, body) {
   dialog.onclose = () => {
@@ -170,6 +245,8 @@ async function submitForm(e, action) {
         "crop.jpg",
       );
     }
+    if (action === "sell")
+      data.set("kg", String(Number(data.get("kg")) * Number(data.get("unit"))));
     data.set("lang", language());
     if (["sell", "scan"].includes(action)) {
       data.set("ref", crypto.randomUUID());
@@ -205,9 +282,12 @@ async function submitForm(e, action) {
           : "Review requested.";
       return;
     }
-    if (action === "scan") {
+    if (action === "join" || action === "restore")
+      return recoveryNotice((await r.json()).recovery);
+    if (action === "scan" || action === "ask") {
       out.className = "";
       out.textContent = (await r.json()).result;
+      if (action === "scan") state = await (await fetch("/api")).json();
       return;
     }
     dialog.close();
@@ -220,7 +300,7 @@ async function submitForm(e, action) {
         ? 4
         : action === "logout"
           ? 0
-          : ["verify", "login", "message"].includes(action)
+          : ["verify", "login", "message", "signin"].includes(action)
             ? 5
             : page,
     );
@@ -252,7 +332,7 @@ function sell() {
       field("title", t("Product", "ምርት")) +
         `<select name="kind"><option value="Crops" ${state.me.role === "feed_trader" ? "disabled" : ""}>${t("Crops", "ሰብል")}</option><option value="Feed">${t("Animal feed / straw", "መኖ / ገለባ")}</option></select>` +
         field("town", t("Town", "ከተማ")) +
-        field("kg", t("Quantity (kg)", "ክብደት (ኪሎ)"), "number") +
+        quantityInput() +
         price() +
         photo(false) +
         '<textarea name="notes" maxlength="400" placeholder="' +
@@ -276,6 +356,9 @@ function detail(id) {
           "ምሳሌ ብቻ። የተረጋገጠ ዋጋ አይደለም።",
         ),
     );
+  if (x.image)
+    body +=
+      '<img class="detailPhoto" alt="" src="/photos/' + esc(x.image) + '">';
   body += "<p>" + esc(x.name) + " · " + esc(x.notes) + "</p>";
   if (!state.me) body += btn(t("Sign in to offer", "ግባ"), "account()");
   else {
@@ -292,6 +375,7 @@ function detail(id) {
           t("Offer for full quantity", "ዋጋ ያቅርቡ"),
           id,
         );
+    body += listingMenu(x);
     if (x.owner === state.me.id || state.me.admin)
       body += form(
         "remove",
@@ -339,11 +423,13 @@ function offers() {
     '<section class="panel">' + t("No offers yet.", "ቅናሽ የለም።") + "</section>";
 }
 function doctor() {
-  main.innerHTML = `<section class="panel"><h2>${t("Crop doctor", "የሰብል ጤና")}</h2><p>${t("Use a clear daylight photo of one affected leaf. AI can be wrong. Confirm with a local agricultural adviser.", "የተጎዳውን ቅጠል በብርሃን ፎቶ ያንሱ። ውጤቱን ከግብርና ባለሙያ ጋር ያረጋግጡ።")}</p>${!state.ai ? t("AI is unavailable. Use the guide below.", "AI አይገኝም። የታችኛውን ምክር ይመልከቱ።") : !state.me ? btn(t("Sign in", "ግባ"), "account()") : form("scan", optional("crop", t("Primary crop", "ዋና ሰብል")) + photo(true) + t("The photo is sent to OpenAI. Avoid faces or personal details.", "ፎቶው ለOpenAI ይላካል። የግል መረጃ አያካትቱ።"), t("Analyze photo", "ፎቶ መርምር"))}</section>
+  main.innerHTML =
+    `<section class="panel"><h2>${t("Crop doctor", "የሰብል ጤና")}</h2><p>${t("Use a clear daylight photo of one affected leaf. AI can be wrong. Confirm with a local agricultural adviser.", "የተጎዳውን ቅጠል በብርሃን ፎቶ ያንሱ። ውጤቱን ከግብርና ባለሙያ ጋር ያረጋግጡ።")}</p>${aiForm()}</section>
 <section class="panel"><h2>${t("Field guide", "የእርሻ ምክር")}</h2>
 <p>${t("Leaf spots · Avoid wetting leaves when watering. Clean tools between plants and ask an extension worker about spreading spots.", "የቅጠል ነጠብጣብ · ውሃ ሲያጠጡ ቅጠሉን አያርጥቡ። መሳሪያዎችን ያጽዱ። ባለሙያ ያማክሩ።")}</p>
 <p>${t("Yellow leaves · Check for waterlogged soil and inspect leaf undersides for pests before applying fertilizer.", "ቢጫ ቅጠል · ማዳበሪያ ከመጠቀም በፊት የውሃ መተኛትና በቅጠል ስር ተባይ መኖሩን ያረጋግጡ።")}</p>
-<p>${t("Feed · Store dry straw off the ground. Never feed moldy or pesticide-contaminated residues.", "መኖ · ደረቅ ገለባን ከመሬት ከፍ አድርገው ያከማቹ። የሻገተ ወይም በኬሚካል የተበከለ መኖ አይጠቀሙ።")}</p></section>`;
+<p>${t("Feed · Store dry straw off the ground. Never feed moldy or pesticide-contaminated residues.", "መኖ · ደረቅ ገለባን ከመሬት ከፍ አድርገው ያከማቹ። የሻገተ ወይም በኬሚካል የተበከለ መኖ አይጠቀሙ።")}</p></section>` +
+    academy();
 }
 const towns = {
   "Addis Ababa": [9.03, 38.74],
@@ -357,47 +443,61 @@ const towns = {
   Bishoftu: [8.75, 38.98],
   Harar: [9.31, 42.12],
   "Dire Dawa": [9.6, 41.86],
-  ArbaMinch: [6.03, 37.55],
+  "Arba Minch": [6.03, 37.55],
 };
 function weather() {
-  main.innerHTML = `<section class="panel"><h2>${t("5-day forecast", "የ5 ቀን ትንበያ")}</h2><select onchange="forecast(this.value)">${Object.keys(
+  main.innerHTML = `<section class="panel"><h2>${t("7-day forecast", "የ7 ቀን ትንበያ", "Raaga guyyaa torbaa")}</h2><select aria-label="Town" onchange="forecast(this.value)">${Object.keys(
     towns,
   )
     .map((k) => "<option>" + k + "</option>")
     .join(
       "",
-    )}</select><div id="forecast"></div><p>Open-Meteo · °C · ${t("Rain probability", "የዝናብ እድል")}</p></section>`;
-  forecast("Addis Ababa");
+    )}</select><div id="forecast"></div><p><a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a> · °C · ${t("Rain probability", "የዝናብ እድል")}</p></section>`;
+  const last = localStorage.weatherCity;
+  const city = Object.hasOwn(towns, last) ? last : "Addis Ababa";
+  $("main select").value = city;
+  forecast(city);
 }
 async function forecast(city) {
+  localStorage.weatherCity = city;
   let box = $("#forecast"),
     [lat, lon] = towns[city];
   box.textContent = "…";
   try {
-    let key = "forecast-" + city,
+    let key = "forecast7-" + city,
       cache = JSON.parse(localStorage.getItem(key) || "null"),
       d = cache?.daily;
-    if (!d || Date.now() - cache.saved > 7200000) {
+    let saved = cache?.saved;
+    if (
+      !d ||
+      Date.now() - cache.saved > 7200000 ||
+      d.time[0] !== new Date(Date.now() + 10800000).toISOString().slice(0, 10)
+    ) {
       let r = await fetch(
         "https://api.open-meteo.com/v1/forecast?latitude=" +
           lat +
           "&longitude=" +
           lon +
-          "&timezone=Africa%2FAddis_Ababa&forecast_days=5&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "&timezone=Africa%2FAddis_Ababa&forecast_days=7&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum",
         { signal: AbortSignal.timeout(10000) },
       );
+      if (!r.ok) throw Error();
       d = (await r.json()).daily;
-      localStorage.setItem(
-        key,
-        JSON.stringify({ daily: d, saved: Date.now() }),
-      );
+      if (!d?.time?.length || !d.precipitation_probability_max) throw Error();
+      saved = Date.now();
+      localStorage.setItem(key, JSON.stringify({ daily: d, saved }));
     }
     if ($("main select")?.value !== city) return;
     box.innerHTML =
+      "<small>" +
+      t("Updated", "ተዘምኗል", "Haaromfame") +
+      " · " +
+      new Date(saved).toLocaleString() +
+      "</small>" +
       d.time
         .map(
           (day, i) =>
-            `<p class="row">${esc(day)} <b>${Number(d.temperature_2m_min[i])}° – ${Number(d.temperature_2m_max[i])}°</b> ${esc(d.precipitation_probability_max[i] ?? "—")}%</p>`,
+            `<p class="row forecastDay">${esc(day)} <b>${Number(d.temperature_2m_min[i])}° – ${Number(d.temperature_2m_max[i])}°</b> <span>${esc(d.precipitation_probability_max[i] ?? "—")}% · ${esc(d.precipitation_sum?.[i] ?? "—")} mm</span></p>`,
         )
         .join("") +
       (d.precipitation_probability_max[0] >= 60
@@ -417,8 +517,21 @@ async function forecast(city) {
       );
   }
 }
+function quantityInput() {
+  return (
+    '<div class="weight">' +
+    field("kg", t("Quantity", "መጠን", "Baay’ina"), "number") +
+    "<label>" +
+    t("Unit", "መለኪያ", "Safartuu") +
+    '<select name="unit"><option value="1">kg</option><option value="100">' +
+    t("Quintal", "ኩንታል", "Kuntaala") +
+    ' (100 kg)</option><option value="1000">' +
+    t("Tonne", "ቶን", "Toonii") +
+    " (1,000 kg)</option></select></label></div>"
+  );
+}
 function profit() {
-  main.innerHTML = `<section class="panel"><h2>${t("Profit calculator", "የትርፍ ማስያ")}</h2><form onsubmit="event.preventDefault();calculate()" oninput="calculate()">${price() + field("kg", t("Quantity (kg)", "ክብደት (ኪሎ)"), "number")}${[t("Production costs", "የምርት ወጪ"), t("Transport costs", "የመጓጓዣ ወጪ"), t("Other costs", "ሌሎች ወጪዎች")].map((l, i) => "<label>" + l + ' (ETB)<input type="number" min="0" step=".01" required name="cost' + i + '" value="0"></label>').join("")}<strong id="result"></strong></form></section><section class="panel"><h2>${t("Compare asking prices", "ዋጋ ያነጻጽሩ")}</h2>${snapshots()}<p>${t("Choose a price to use it above. Examples are illustrative.", "ዋጋ ይምረጡ። ምሳሌዎች ለማሳያ ብቻ ናቸው።")}</p>${items()
+  main.innerHTML = `<section class="panel"><h2>${t("Profit calculator", "የትርፍ ማስያ")}</h2><form onsubmit="event.preventDefault();calculate()" oninput="calculate()">${price() + quantityInput()}${[t("Production costs", "የምርት ወጪ"), t("Transport costs", "የመጓጓዣ ወጪ"), t("Other costs", "ሌሎች ወጪዎች")].map((l, i) => "<label>" + l + ' (ETB)<input type="number" min="0" step=".01" required name="cost' + i + '" value="0"></label>').join("")}<output id="result" aria-live="polite"></output></form></section><section class="panel"><h2>${t("Compare asking prices", "ዋጋ ያነጻጽሩ")}</h2>${snapshots()}<p>${state.shared ? t("Choose a price to use it above.", "ዋጋ ይምረጡ።", "Gatii filadhu.") : t("Choose a price to use it above. Examples are illustrative.", "ዋጋ ይምረጡ። ምሳሌዎች ለማሳያ ብቻ ናቸው።")}</p>${items()
     .sort((a, b) => a.title.localeCompare(b.title) || a.price - b.price)
     .map(
       (x) =>
@@ -429,25 +542,43 @@ function profit() {
 function usePrice(p, k) {
   let f = $("main form");
   f.price.value = p;
+  f.unit.value = "1";
   f.kg.value = k;
   calculate();
   window.scrollTo(0, 0);
 }
 function calculate() {
   let f = $("main form");
-  $("#result").textContent = f.checkValidity()
-    ? t("Revenue", "ገቢ") +
-      " " +
-      money(f.kg.value * f.price.value) +
-      " · " +
-      t("Expected profit ", "የሚጠበቅ ትርፍ ") +
-      money(
-        f.kg.value * f.price.value -
-          f.cost0.value -
-          f.cost1.value -
-          f.cost2.value,
-      )
-    : "";
+  let target = $("#result");
+  if (!f.checkValidity()) {
+    target.replaceChildren();
+    return;
+  }
+  const kg = Number(f.kg.value) * Number(f.unit.value);
+  const sales = Math.round(kg * f.price.value * 100) / 100;
+  const costs =
+    Number(f.cost0.value) + Number(f.cost1.value) + Number(f.cost2.value);
+  const net = sales - costs;
+  const row = (label, amount) =>
+    '<div class="row"><span>' + label + "</span><b>" + amount + "</b></div>";
+  target.innerHTML =
+    row(t("Revenue", "ገቢ"), money(sales)) +
+    row(t("Total costs", "ጠቅላላ ወጪ", "Baasii waliigalaa"), money(costs)) +
+    row(
+      t("Break-even price", "ወጪ የሚሸፍን ዋጋ", "Gatii baasii uwwisu"),
+      money(Math.ceil((costs * 100) / kg - 1e-8) / 100) + "/kg",
+    ) +
+    (sales
+      ? row(
+          t("Profit margin", "የትርፍ መጠን", "Bu’aa dhibbeentaan"),
+          ((100 * net) / sales).toFixed(1) + "%",
+        )
+      : "") +
+    '<strong class="row">' +
+    t("Expected profit ", "የሚጠበቅ ትርፍ ") +
+    "<span>" +
+    money(net) +
+    "</span></strong>";
 }
 load();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");

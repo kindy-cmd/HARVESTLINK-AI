@@ -7,7 +7,14 @@ if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         os.environ["ETHIO_DATA"] = folder
         os.environ["HTTPS_ONLY"] = "0"
-        os.environ.pop("OPENAI_API_KEY", None)
+        for key in (
+            "DATABASE_URL",
+            "SESSION_SECRET",
+            "GEMINI_API_KEY",
+            "OPENAI_API_KEY",
+            "FREE_ACCOUNTS",
+        ):
+            os.environ.pop(key, None)
         from app import app, ac
 
         def simulator(number, message):
