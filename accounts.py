@@ -5,6 +5,8 @@ from argon2.exceptions import VerificationError
 from flask import g, request, abort, current_app, jsonify
 
 hasher = PasswordHasher()
+# Alternate contact numbers are never authentication aliases.
+OWNERS = {"+251928231186": "Kindye Derjew", "+251913490970": "Nahom Zeme"}
 
 
 def migrate(db):
@@ -182,6 +184,8 @@ def auth(action, field):
         g.db.commit()
         return jsonify(ok=True)
     if action == "assist":
+        if num in OWNERS:
+            abort(403)
         if not g.me or not g.me["admin"]:
             abort(403)
         target = q("select * from users where id=?", (field("id"),)).fetchone()
@@ -200,13 +204,6 @@ def auth(action, field):
             abort(400)
         if (purpose == "register") == bool(user):
             abort(409, "Check registration status and phone number")
-        if (
-            purpose == "register"
-            and current_app.config["SESSION_COOKIE_SECURE"]
-            and q("select count(*) from users").fetchone()[0] < 2
-            and num not in os.getenv("ADMIN_PHONES", "").split(",")
-        ):
-            abort(403, "Initial administrators must register first")
         return issue(num, purpose, user["id"] if user else None)
     record = q("select * from codes where phone=?", (num,)).fetchone()
     if (
@@ -221,13 +218,16 @@ def auth(action, field):
         role = field("role")
         if role not in ("farmer", "buyer", "feed_trader"):
             abort(400)
-        admin = q("select count(*)<2 from users").fetchone()[0]
+        admin = num in OWNERS
+        name = OWNERS.get(num) or field("name", 32)
+        if not admin and name.casefold() in {n.casefold() for n in OWNERS.values()}:
+            abort(409, "This display name belongs to a website owner")
         answer = field("answer", optional=True)
         try:
             q(
                 "insert into users(name,password,admin,phone,role,district,crop,lang,approved,answer,joined) values(?,?,?,?,?,?,?,?,?,?,?)",
                 (
-                    field("name", 32),
+                    name,
                     hashed,
                     admin,
                     num,

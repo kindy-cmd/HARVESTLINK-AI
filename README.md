@@ -27,7 +27,7 @@ The test server uses preview_site:app with one worker. Select Buyer to offer on 
 
 The included Render Blueprint uses a **paid** single-instance service and persistent disk. Review prices before provisioning. Import render-production.yaml from the repository in Render, configure the variables below securely and check the assigned HTTPS domain from a phone. No public deployment is implied by this file. Static-only hosting or a serverless ephemeral disk would lose data.
 
-- Set HTTPS_ONLY=1 behind an HTTPS-only ingress that redirects HTTP. Set ADMIN_PHONES to two trusted +251 mobile numbers separated by a comma without spaces. The first two successful registrations are admins. Register both before inviting others. Keep non-HTTPS development servers private.
+- Set HTTPS_ONLY=1 behind an HTTPS-only ingress that redirects HTTP. Only the two primary owner numbers in accounts.OWNERS receive admin access at verified signup. Registration order does not confer privileges. The secondary contact is for calls only. Keep non-HTTPS development servers private.
 - AFROMESSAGE_TOKEN authorizes SMS. Depending on gateway configuration, set AFROMESSAGE_FROM and AFROMESSAGE_SENDER for the approved identifier and sender. Test delivery to both carriers before rollout.
 - OPENAI_API_KEY enables billed analysis through api.openai.com. Photos are resized and sent to OpenAI. Advice is stored privately, scan images are not retained on the server. Marketplace photos are public. Use local professional advice for severe symptoms.
 - Browser forecasts use [Open-Meteo](https://open-meteo.com/), CC BY 4.0, cached for two hours. Check service terms before commercial use.

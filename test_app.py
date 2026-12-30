@@ -26,6 +26,11 @@ def image():
 class Farm(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        owners = patch(
+            "accounts.OWNERS", {"+251912345670": "test0", "+251912345671": "test1"}
+        )
+        owners.start()
+        cls.addClassCleanup(owners.stop)
         cls.users = [app.test_client() for _ in range(4)]
         for i, c in enumerate(cls.users):
             with patch("accounts.sms") as sms:
@@ -172,3 +177,29 @@ class Farm(unittest.TestCase):
         )
         post(self.users[0], "scan", photo=image())
         api.assert_called_once()
+
+
+class OwnerAccess(unittest.TestCase):
+    @patch("accounts.sms")
+    def test_owners_only(self, sms):
+        for phone, name in [
+            ("0987404108", None),
+            ("0928231186", "Kindye Derjew"),
+            ("0913490970", "Nahom Zeme"),
+        ]:
+            c = app.test_client()
+            post(c, "otp", phone=phone, purpose="register")
+            code = sms.call_args.args[1].split()[3].strip(".")
+            post(
+                c,
+                "verify",
+                phone=phone,
+                code=code,
+                pin="6234",
+                name="Other",
+                role="farmer",
+                lang="en",
+            )
+            me = state(c)["me"]
+            self.assertEqual(me["admin"], int(bool(name)))
+            self.assertEqual(me["name"], name or "Other")

@@ -77,6 +77,7 @@ function go(n) {
   load();
 }
 function render() {
+  $("#owners").textContent = t("Owners and administrators", "ባለቤቶችና አስተዳዳሪዎች", "Abbootii fi bulchitoota marsariitii");
   document.documentElement.lang = language();
   const labels = [
     t("Market", "ገበያ"),
