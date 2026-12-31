@@ -11,6 +11,12 @@ import cropguard as cg
 
 
 class LeafModel(unittest.TestCase):
+    def test_full_precision_model(self):
+        # The old float16 export also had float32 inputs and outputs.
+        # Inspect the internal tensors, including the stored weights.
+        tensors = cg._interpreter().get_tensor_details()
+        self.assertEqual({t["dtype"] for t in tensors}, {np.float32, np.int32})
+
     def test_offline_runtime_shape_and_scores(self):
         scores = cg._predict(np.zeros((224, 224, 3), dtype=np.float32))
         self.assertEqual(len(scores), 2)

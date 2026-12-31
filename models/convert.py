@@ -43,8 +43,7 @@ def infer(image):
 converter = tf.lite.TFLiteConverter.from_concrete_functions(
     [infer.get_concrete_function()]
 )
-converter.optimizations = [tf.lite.Optimize.DEFAULT]
-converter.target_spec.supported_types = [tf.float16]
+# Keep the original float32 weights. Quantization can change borderline matches.
 converted = converter.convert()
 Path("cropguard.tflite").write_bytes(converted)
 print("saved", len(converted), flush=True)
