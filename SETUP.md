@@ -16,7 +16,7 @@ In [Render](https://dashboard.render.com/), open the existing **ethiofarm-previe
 
 | Key | Value |
 | --- | --- |
-| DATABASE_URL | Supabase Session pooler URI, leaving [YOUR-PASSWORD] in place |
+| DATABASE_URL | Supabase Session pooler URI, leaving [YOUR-DATABASE-PASSWORD] or [YOUR-PASSWORD] in place |
 | SUPABASE_DB_PASSWORD | The original database password, including any symbols, with no URL encoding |
 | SESSION_SECRET | Generate a new random 48-character value. Keep it stable across deployments |
 | KINDYE_SETUP_CODE | A different random 48-character value, privately given only to Kindye |
@@ -62,3 +62,16 @@ For a separate, eligible deployment restricted to adults, first review [Google�
 - **No listings** — A new shared database is empty. Example prices and temporary sample accounts stay in the demo.
 - **Owner setup rejected** — Use two distinct random setup values at least 32 characters long. Check the selected name. If already registered, use sign-in or recovery.
 - **Data quotas** — Compressed marketplace photos count toward database storage. The pilot caps photo payloads collectively at 100 MB. Monitor the full database and bandwidth in Supabase. Free services may pause. Export encrypted backups regularly and practice restoring them before using real records.
+
+
+### If Render reports a DB error
+
+Read the first DB code in the latest deployment's logs. Requests from the old instance can still return HTTP 200 during a failed deployment. Share only the short code. Never share a connection string, setup code or password.
+
+| Code | What to check |
+| --- | --- |
+| DB-URI, DB-POOLER, DB-PROJECT, DB-DNS | Copy the complete connection string again from Supabase → Connect → Session pooler. Check the current project's username, host and port 5432. |
+| DB-PASSWORD, DB-AUTH | Set SUPABASE_DB_PASSWORD to the database password as originally generated, without URL encoding, wrapping quotes or surrounding spaces. |
+| DB-TLS | Confirm the official pooler hostname. Keep TLS verification enabled. If the database provider requires a custom CA, use the provider's authenticated CA file and point PGSSLROOTCERT to its path. |
+| DB-LIMIT | Check active pooler connections before starting another deployment. |
+| DB-NETWORK, DB-TIMEOUT, DB-CONNECT | Check Supabase project health, pooler availability, network restrictions and database logs for the same timestamp. |
