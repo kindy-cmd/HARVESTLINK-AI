@@ -72,6 +72,8 @@ Read the first DB code in the latest deployment's logs. Requests from the old in
 | --- | --- |
 | DB-URI, DB-POOLER, DB-PROJECT, DB-DNS | Copy the complete connection string again from Supabase → Connect → Session pooler. Check the current project's username, host and port 5432. |
 | DB-PASSWORD, DB-AUTH | Set SUPABASE_DB_PASSWORD to the database password as originally generated, without URL encoding, wrapping quotes or surrounding spaces. |
-| DB-TLS | Confirm the official pooler hostname. Keep TLS verification enabled. If the database provider requires a custom CA, use the provider's authenticated CA file and point PGSSLROOTCERT to its path. |
+| DB-TLS-HOST | Check that the hostname matches the Session pooler shown in Supabase → Connect. |
+| DB-TLS-CA, DB-TLS-FILE | Check that Render deployed the version with the [Supabase roots](certs/README.md). Leave PGSSLROOTCERT unset for the standard setup. An explicit value replaces the bundle and must point to a readable, trusted CA file. |
+| DB-TLS, DB-DISCONNECT | Check the project's health and Supabase pooler logs at the time of the failed connection. Keep certificate and hostname verification enabled. |
 | DB-LIMIT | Check active pooler connections before starting another deployment. |
 | DB-NETWORK, DB-TIMEOUT, DB-CONNECT | Check Supabase project health, pooler availability, network restrictions and database logs for the same timestamp. |

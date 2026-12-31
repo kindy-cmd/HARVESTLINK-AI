@@ -1,11 +1,49 @@
 """Server-only connections. A configured PostgreSQL deployment never falls back to SQLite."""
 
+import atexit
 import os
 import sqlite3
 import ssl
+import tempfile
+from functools import cache
 from pathlib import Path
+
 import psycopg
 from psycopg.rows import dict_row
+
+SUPABASE_ROOTS = Path(__file__).resolve().parent / "certs" / "supabase-roots.pem"
+
+
+@cache
+def _pooler_bundle(system_ca):
+    """libpq takes one CA file. Merge the two trust stores once per process."""
+    if not system_ca:
+        return str(SUPABASE_ROOTS)
+    try:
+        folder = tempfile.TemporaryDirectory(prefix="ethiofarm-db-")
+        atexit.register(folder.cleanup)
+        bundle = Path(folder.name) / "roots.pem"
+        bundle.write_bytes(
+            Path(system_ca).read_bytes() + b"\n" + SUPABASE_ROOTS.read_bytes()
+        )
+        return str(bundle)
+    except OSError:
+        raise RuntimeError(
+            "DB-TLS-FILE: Cannot prepare the database CA bundle."
+        ) from None
+
+
+def _root_cert(pooler):
+    # An explicit trust policy takes precedence, even for Supabase.
+    if override := os.getenv("PGSSLROOTCERT"):
+        return override
+    # The libpq wheel can use different OpenSSL defaults from the OS.
+    system_ca = ssl.get_default_verify_paths().cafile
+    if not system_ca and Path("/etc/ssl/certs/ca-certificates.crt").is_file():
+        system_ca = "/etc/ssl/certs/ca-certificates.crt"
+    if pooler:
+        return _pooler_bundle(system_ca)
+    return system_ca or "system"
 
 
 def _connection_error(error):
@@ -21,8 +59,14 @@ def _connection_error(error):
         return "DB-AUTH: Check SUPABASE_DB_PASSWORD against the project's database password. Use the raw value."
     if "no password supplied" in detail:
         return "DB-PASSWORD: Set SUPABASE_DB_PASSWORD in Render."
-    if "certificate" in detail or "ssl error" in detail or "tls" in detail:
-        return "DB-TLS: Check the pooler hostname and trusted CA bundle. Keep certificate verification enabled."
+    if "does not match host name" in detail or "hostname mismatch" in detail:
+        return (
+            "DB-TLS-HOST: Check the exact hostname in the Supabase Session pooler URI."
+        )
+    if "root certificate file" in detail or "could not read root certificate" in detail:
+        return "DB-TLS-FILE: Check PGSSLROOTCERT and CA file permissions."
+    if "certificate verify failed" in detail or "unknown ca" in detail:
+        return "DB-TLS-CA: Check the provider's current root certificates and PGSSLROOTCERT."
     if any(
         term in detail
         for term in (
@@ -43,6 +87,14 @@ def _connection_error(error):
         return "DB-TIMEOUT: Check project availability, pooler port 5432 and network restrictions."
     if "refused" in detail or "unreachable" in detail:
         return "DB-NETWORK: Check project availability and the IPv4 Session pooler endpoint."
+    if (
+        "eof detected" in detail
+        or "closed unexpectedly" in detail
+        or "reset by peer" in detail
+    ):
+        return "DB-DISCONNECT: Check the Supabase pooler logs and project health."
+    if "certificate" in detail or "ssl error" in detail or "tls" in detail:
+        return "DB-TLS: Check Supabase pooler logs for a TLS handshake failure. Keep verification enabled."
     if isinstance(error, psycopg.ProgrammingError):
         return "DB-URI: Use the full postgresql:// Session pooler URI in DATABASE_URL."
     return "DB-CONNECT: Check the project status and database logs in Supabase."
@@ -62,7 +114,8 @@ def postgres():
     try:
         params = psycopg.conninfo.conninfo_to_dict(uri)
         host = params.get("host", "")
-        if host.endswith(".pooler.supabase.com"):
+        pooler = host.lower().endswith(".pooler.supabase.com") and "," not in host
+        if pooler:
             role, _, project = params.get("user", "").rpartition(".")
             if params.get("port", "5432") != "5432" or not role or not project:
                 raise RuntimeError(
@@ -70,15 +123,9 @@ def postgres():
                 )
             if not (os.getenv("SUPABASE_DB_PASSWORD") or params.get("password")):
                 raise RuntimeError("DB-PASSWORD: Set SUPABASE_DB_PASSWORD in Render.")
-        # Wheels can embed OpenSSL with different trust paths from the host OS.
-        # Use the host CA file explicitly. Only local Unix sockets skip TLS.
+        # Only local Unix sockets skip TLS.
         if not (host.startswith("/") and not params.get("hostaddr")):
-            ca_file = (
-                os.getenv("PGSSLROOTCERT") or ssl.get_default_verify_paths().cafile
-            )
-            if not ca_file and Path("/etc/ssl/certs/ca-certificates.crt").is_file():
-                ca_file = "/etc/ssl/certs/ca-certificates.crt"
-            options.update(sslmode="verify-full", sslrootcert=ca_file or "system")
+            options.update(sslmode="verify-full", sslrootcert=_root_cert(pooler))
         if password := os.getenv("SUPABASE_DB_PASSWORD"):
             options["password"] = password
         return psycopg.connect(
