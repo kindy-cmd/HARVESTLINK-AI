@@ -8,6 +8,8 @@ from threading import Lock
 from PIL import Image
 
 MODEL = Path(__file__).with_name("models") / "cropguard.tflite"
+POTATO_MODEL = MODEL.with_name("husain-mobilenetv2.onnx")
+POTATO_CENTROIDS = MODEL.with_name("husain-centroids.bin")
 LOCK = Lock()
 LANGUAGES = {"en": 0, "am": 1, "om": 2}
 CROPS = {
@@ -105,7 +107,7 @@ def advice(index, lang):
 
 @cache
 def _interpreter():
-    # One worker holds a single runtime. Other pages never load the model.
+    # Each runtime loads only on its first use.
     from ai_edge_litert.interpreter import Interpreter
 
     net = Interpreter(model_path=str(MODEL), num_threads=1)
@@ -126,6 +128,45 @@ def _predict(pixels):
         return scores
 
 
+@cache
+def _potato_runtime():
+    import numpy as np
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 1
+    options.inter_op_num_threads = 1
+    options.enable_cpu_mem_arena = False
+    net = ort.InferenceSession(
+        str(POTATO_MODEL), options, providers=["CPUExecutionProvider"]
+    )
+    # Reference leaf features supplied with Husain's model, in the same order.
+    centers = np.fromfile(POTATO_CENTROIDS, dtype="<f4").reshape(66, 1280)
+    return net, centers
+
+
+def _predict_potato(image):
+    import numpy as np
+
+    # The export expects unscaled RGB, resized with Pillow bilinear filtering.
+    x = np.asarray(image.resize((224, 224), Image.Resampling.BILINEAR), np.float32)
+    with LOCK:
+        try:
+            net, centers = _potato_runtime()
+            name = net.get_inputs()[0].name
+            scores, features = net.run(None, {name: x[None]})
+            # Apply the upstream leaf check before trusting a closed-set answer.
+            norm = np.linalg.norm(features[0])
+            similarity = np.einsum("ij,j->i", centers, features[0]).max()
+            if not (norm > 0 and similarity >= 0.57 * norm):
+                return None
+            mirror = net.run(None, {name: x[None, :, ::-1].copy()})[0]
+        except Exception as exc:
+            # ONNX Runtime has multiple native exceptions with no common base.
+            raise RuntimeError("Potato screening unavailable") from exc
+    return scores[0], mirror[0]
+
+
 def classify(jpeg, crop):
     """Return a supported label index or abstain. Scores are not clinical probabilities."""
     import numpy as np
@@ -133,13 +174,20 @@ def classify(jpeg, crop):
     with Image.open(io.BytesIO(jpeg)) as image:
         if min(image.size) < 160:
             return None
-        rgb = np.asarray(image.convert("RGB").resize((224, 224)), dtype=np.float32)
+        original = image.convert("RGB")
+        rgb = np.asarray(original.resize((224, 224)), dtype=np.float32)
     # Reject flat, dark and non-leaf-like inputs before the closed-set model.
     r, g, b = rgb.transpose(2, 0, 1)
     foliage = (g > b + 10) & (g > r * 0.8) & (g > 35)
     if foliage.mean() < 0.10 or g.std() < 12:
         return None
-    a, b = _predict(rgb)
+    if crop == "potato":
+        scores = _predict_potato(original)
+        if scores is None:
+            return None
+        a, b = scores
+    else:
+        a, b = _predict(rgb)
     index = int(a.argmax())
     if index not in LABELS or LABELS[index][0] != crop:
         return None

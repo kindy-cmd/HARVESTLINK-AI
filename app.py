@@ -138,6 +138,7 @@ def crop_doctor():
     if gemini.enabled():
         return "Gemini"
     if app.config["FREE_ACCOUNTS"]:
+        # Existing cached clients use this identifier for local leaf screening.
         return "CropGuard" if cropguard.MODEL.is_file() else None
     return "OpenAI" if os.getenv("OPENAI_API_KEY") else None
 
@@ -157,12 +158,22 @@ def status():
                 db.close()
         except (RuntimeError, storage.psycopg.Error):
             return jsonify(mode=mode, database="unavailable"), 503
+    doctor = crop_doctor()
+    models = {}
+    if doctor == "CropGuard":
+        models = {crop: "CropGuard" for crop in cropguard.CROPS}
+        models["potato"] = (
+            "Husain MobileNetV2"
+            if cropguard.POTATO_MODEL.is_file() and cropguard.POTATO_CENTROIDS.is_file()
+            else "unavailable"
+        )
     return (
         jsonify(
             mode=mode,
             database="connected" if shared else "local",
             gemini="configured" if gemini.enabled() else "off",
-            crop_doctor=crop_doctor() or "guide",
+            crop_doctor=doctor or "guide",
+            leaf_models=models,
         ),
         200,
         {"Cache-Control": "no-store"},
@@ -287,7 +298,7 @@ def change(action):
         try:
             index = cropguard.classify(jpeg, crop)
         except (ImportError, OSError, RuntimeError, ValueError):
-            app.logger.error("CropGuard could not process a photo.")
+            app.logger.error("Leaf screening failed for %s.", crop)
             abort(503, "Leaf screening unavailable. Use the field guide.")
         if index is None:
             return jsonify(

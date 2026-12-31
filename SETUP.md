@@ -46,18 +46,20 @@ Check [the status page](https://ethiofarm-preview.onrender.com/status). Look for
 
 ## 5. Test the free Crop Doctor
 
-No AI account or API key is needed. The shared service includes [CropGuard](models/README.md). The [status page](https://ethiofarm-preview.onrender.com/status) should report `"crop_doctor":"CropGuard"` and `"gemini":"off"`. If you see the old page, close all EthioFarm tabs and reopen the site.
+No AI account or API key is needed. The shared service includes [two local models](models/README.md). On the [status page](https://ethiofarm-preview.onrender.com/status), look under `leaf_models` for `"potato":"Husain MobileNetV2"`. The other crops use CropGuard. The top-level `crop_doctor` value stays `CropGuard` for older browsers. Check that `gemini` is `off`. If you see the old page, close all EthioFarm tabs and reopen the site.
 
 1. Sign in as an approved member or owner and select **Crop doctor → AI leaf check**.
 2. Select maize, potato, tomato or bell pepper. Choose a sharp daylight photo of one leaf. Keep people and identifying details out of the photo.
 3. Read the notice and select **Analyze photo**. For a classroom example, try this [PlantVillage maize photo](https://raw.githubusercontent.com/spMohanty/PlantVillage-Dataset/master/raw/color/Corn_%28maize%29___Common_rust_/RS_Rust%201563.JPG) with **Maize**. It is labeled common rust.
 4. Check **Your name → Diagnosis history**. Only written advice from a match is saved. To test a mismatch, try the same photo with **Bell pepper** selected. A request for another picture should leave history unchanged.
 
+To check the potato update, select **Potato**. Look for the MobileNetV2 notice and try [a public Holeta example labeled late blight](https://raw.githubusercontent.com/yardimciserdar/Potato-Leaf-Project/cf3e0e5b4926905e988fd72dd9948eb73f49a7df/Potato_health/Late%20Blight/Late_Blight%20%28449%29.jpg). This image produced a possible match in our mobile browser test. Most photos in the local sample gave no clear answer. An unclear result cannot rule out disease.
+
 A match is a suggestion. Confirm it with a local extension worker before treating a crop. With no connection, use the Field guide and Academy.
 
 ## 6. Optional Google Gemini integration
 
-**For a Grade 11 or other minor-facing website, leave Gemini disabled.** Keep CropGuard, the Field guide and EthioFarm Academy available. An adult owning a key alone does not make a school-facing deployment eligible.
+**For a Grade 11 or other minor-facing website, leave Gemini disabled.** Keep the local models, the Field guide and EthioFarm Academy available. An adult owning a key alone does not make a school-facing deployment eligible.
 
 For a separate, eligible deployment restricted to adults, first review [Google’s terms](https://ai.google.dev/gemini-api/terms), [availability](https://ai.google.dev/gemini-api/docs/available-regions) and [free quotas](https://ai.google.dev/gemini-api/docs/pricing). Only proceed if the account, region, audience and intended use qualify.
 

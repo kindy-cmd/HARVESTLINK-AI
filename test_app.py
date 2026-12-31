@@ -249,6 +249,15 @@ class Pilot(unittest.TestCase):
             status.json["mode"], "shared" if os.getenv("DATABASE_URL") else "local"
         )
         self.assertEqual(status.json["gemini"], "off")
+        self.assertEqual(
+            status.json["leaf_models"],
+            dict(
+                potato="Husain MobileNetV2",
+                maize="CropGuard",
+                pepper="CropGuard",
+                tomato="CropGuard",
+            ),
+        )
         self.assertNotIn("users", status.json)
 
     @patch("urllib.request.urlopen")
@@ -283,7 +292,18 @@ class Pilot(unittest.TestCase):
         self.assertFalse(state(self.buyer)["history"])
         post(self.seller, "eraseHistory")
         self.assertFalse(state(self.seller)["history"])
+        with self.assertLogs(app.logger, level="ERROR"), patch(
+            "cropguard.classify", side_effect=RuntimeError
+        ):
+            post(
+                self.seller,
+                "diagnose",
+                503,
+                **(params | dict(crop="potato", photo=image())),
+            )
+        self.assertFalse(state(self.seller)["history"])
         with patch.dict(os.environ, GEMINI_API_KEY="test", GEMINI_ADULT_PILOT="1"):
+            self.assertEqual(self.seller.get("/status").json["leaf_models"], {})
             post(self.seller, "diagnose", 503, photo=image(), **params)
         outbound.assert_not_called()
 

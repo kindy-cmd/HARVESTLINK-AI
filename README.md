@@ -4,7 +4,7 @@ Grade 11 agriculture website for Ethiopian farmers and buyers. See [the project 
 
 ## Shared market on the free plan
 
-Follow the [step-by-step Supabase, Render and optional Gemini guide](SETUP.md). The same Render entry point runs a temporary demo until DATABASE_URL is configured. A configured database failure stops startup instead of silently dropping into sample mode. The free shared deployment uses passwords, recovery codes and private owner setup. No SMS or paid AI provider is used. The school site uses [CropGuard](models/README.md) on the EthioFarm server with Gemini disabled. Approved members can screen leaf photos without an API key. The Field guide and Academy are available when the site is cached.
+Follow the [step-by-step Supabase, Render and optional Gemini guide](SETUP.md). The same Render entry point runs a temporary demo until DATABASE_URL is configured. A configured database failure stops startup instead of silently dropping into sample mode. The free shared deployment uses passwords, recovery codes and private owner setup. No SMS or paid AI provider is used. With Gemini disabled, [Crop Doctor](models/README.md) runs Husain MobileNetV2 for potatoes and full-precision CropGuard for maize, tomato and bell pepper on the EthioFarm server. Both are experimental. An unclear result can still mean disease. Approved members can screen leaf photos without an API key. The Field guide and Academy are available when the site is cached.
 
 ## Run locally
 
@@ -37,6 +37,6 @@ The included Render Blueprint uses a **paid** single-instance service and persis
 - Browser forecasts use [Open-Meteo](https://open-meteo.com/), CC BY 4.0, cached for two hours. Check service terms before commercial use.
 - ETHIO_DATA points to private persistent storage (default instance/). Keep the SQLite database, session key and JPEGs outside the public static directory. Stop writes and back up that directory weekly to protected storage. Test restoration before launch. Preserve the key between restarts. Do not commit credentials or data.
 - Before a public pilot, configure proxy-level rate limits, check provider delivery and costs, obtain local language and privacy review, and verify retention, deletion and cross-border hosting obligations. Existing username-only records, if any, require trusted migration to verified phones. No legacy password endpoint is enabled.
-- Static assets are cached on HTTPS or localhost. Bump the cache version in static/sw.js when updating them. With consent, an open signed-in page can queue listings and legacy scans in IndexedDB. CropGuard photos are never queued. Keep the page open or revisit with the same account to retry. Avoid shared devices. Live browsing, account changes and analysis require connectivity.
+- Static assets are cached on HTTPS or localhost. Bump the cache version in static/sw.js when updating them. With consent, an open signed-in page can queue listings and legacy scans in IndexedDB. Crop Doctor leaf checks are never queued. Keep the page open or revisit with the same account to retry. Avoid shared devices. Live browsing, account changes and analysis require connectivity.
 
 Icons from Lucide and Google Noto Emoji via @svgmoji/noto. See static license files. Noto Emoji graphics are licensed under Apache 2.0.

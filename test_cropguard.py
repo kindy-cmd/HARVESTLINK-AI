@@ -34,6 +34,42 @@ class LeafModel(unittest.TestCase):
                 if names[0] is not None:
                     self.assertIn(names[loc], advice)
 
+    def test_mobilenet_export_and_leaf_check(self):
+        net, centers = cg._potato_runtime()
+        self.assertEqual(centers.shape, (66, 1280))
+        self.assertEqual(net.get_inputs()[0].shape[1:], [224, 224, 3])
+        zero = np.zeros((1, 224, 224, 3), dtype=np.float32)
+        scores, features = net.run(None, {"image": zero})
+        self.assertEqual(scores.shape, (1, 38))
+        self.assertEqual(features.shape, (1, 1280))
+        self.assertAlmostEqual(float(scores.sum()), 1, places=4)
+        self.assertIsNone(cg._predict_potato(Image.new("RGB", (224, 224), "green")))
+
+    @patch("cropguard._predict")
+    @patch("cropguard._predict_potato")
+    def test_potato_never_falls_back_on_uncertainty(self, mobile, original):
+        photo = Image.new("RGB", (240, 200), "green")
+        photo.paste("darkgreen", (0, 0, 120, 200))
+        buf = io.BytesIO()
+        photo.save(buf, "JPEG")
+        jpeg = buf.getvalue()
+        mobile.return_value = None
+        self.assertIsNone(cg.classify(jpeg, "potato"))
+        for a, b, score, want in [
+            (21, 21, 0.91, 21),
+            (21, 20, 0.91, None),
+            (21, 21, 0.84, None),
+            (30, 30, 0.99, None),
+        ]:
+            mobile.return_value = (np.eye(38)[a], np.eye(38)[b] * score)
+            self.assertEqual(cg.classify(jpeg, "potato"), want)
+        original.assert_not_called()
+        mobile.reset_mock()
+        for crop, index in [("maize", 8), ("pepper", 18), ("tomato", 30)]:
+            original.return_value = (np.eye(38)[index],) * 2
+            self.assertEqual(cg.classify(jpeg, crop), index)
+        mobile.assert_not_called()
+
     @patch("cropguard._predict")
     def test_rejects_poor_input_and_unreliable_matches(self, predict):
         buf = io.BytesIO()

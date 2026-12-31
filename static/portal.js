@@ -567,6 +567,13 @@ function leafCheck() {
       .map(([id, text]) => '<option value="' + id + '">' + text + "</option>")
       .join("") +
     "</select></label>" +
+    '<small class="potato-note" hidden>' +
+    t(
+      "Husain MobileNetV2 often misses potato blight. An unclear result does not mean the plant is healthy.",
+      "Husain MobileNetV2 ብዙ ጊዜ የድንች ዋግን ላይለይ ይችላል። ግልጽ ውጤት አለመገኘቱ ተክሉ ጤናማ ነው ማለት አይደለም።",
+      "Husain MobileNetV2 yeroo baay’ee dhibee gubaa baala dinichaa adda baasuu dhiisuu danda’a. Bu’aan ifa ta’e yoo dhabame biqilichi fayyaa dha jechuu miti.",
+    ) +
+    "</small>" +
     "<label>" +
     t("Leaf photo", "የቅጠል ፎቶ", "Suuraa baalaa") +
     '<input type="file" name="photo" required accept="image/jpeg,image/png,image/webp" onchange="previewLeaf(this)"></label>' +
@@ -594,6 +601,7 @@ function leafCheck() {
 
 function resetLeafResult(form) {
   form.querySelector("output").textContent = "";
+  form.querySelector(".potato-note").hidden = form.elements.crop.value !== "potato";
 }
 
 function previewLeaf(input) {

@@ -288,6 +288,7 @@ async function submitForm(e, action) {
     if (leaf) {
       const reply = await r.json();
       f.reset();
+      resetLeafResult(f);
       previewLeaf(f.elements.photo);
       out.className = reply.matched ? "leaf-result" : "leaf-retry";
       if (reply.matched) {

@@ -1,4 +1,4 @@
-const cache = "ethiofarm-v6";
+const cache = "ethiofarm-v7";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
