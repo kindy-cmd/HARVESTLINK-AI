@@ -1,4 +1,4 @@
-const cache = "ethiofarm-v5";
+const cache = "ethiofarm-v6";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
@@ -19,7 +19,8 @@ self.addEventListener("install", (e) =>
             "1F954.svg",
           ].map((s) => "/static/" + s),
         ]),
-      ),
+      )
+      .then(() => self.skipWaiting()),
   ),
 );
 self.addEventListener("fetch", (e) => {

@@ -251,6 +251,42 @@ class Pilot(unittest.TestCase):
         self.assertEqual(status.json["gemini"], "off")
         self.assertNotIn("users", status.json)
 
+    @patch("urllib.request.urlopen")
+    def test_private_leaf_screening(self, outbound):
+        self.assertEqual(self.seller.get("/status").json["crop_doctor"], "CropGuard")
+        self.assertEqual(state(self.seller)["ai"], "CropGuard")
+        with patch("accounts.OWNERS", {"097": "Leaf owner"}), patch(
+            "free_accounts.INVITES",
+            {"097": "KINDYE_SETUP_CODE", "098": "NAHOM_SETUP_CODE"},
+        ):
+            self.register(self.seller, "Leaf owner", activation="K" * 32)
+        params = dict(crop="maize", lang="en", consent="yes")
+        post(self.buyer, "diagnose", 401, **params)
+        self.register(self.buyer, "Another farmer")
+        post(self.buyer, "diagnose", 403, **params)
+        for change in [dict(consent=""), dict(crop="teff"), dict(lang="xx")]:
+            post(self.seller, "diagnose", 400, **(params | change))
+        post(
+            self.seller,
+            "diagnose",
+            400,
+            photo=(io.BytesIO(b"not an image"), "bad.jpg"),
+            **params,
+        )
+        post(self.seller, "diagnose", photo=image(), **params)
+        self.assertFalse(state(self.seller)["history"])
+        with patch("cropguard.classify", return_value=8):
+            post(self.seller, "diagnose", photo=image(), **params)
+        result = state(self.seller)["history"][0]
+        self.assertIn("Common rust", result["result"])
+        self.assertEqual(set(result), {"owner", "result", "lang", "stamp"})
+        self.assertFalse(state(self.buyer)["history"])
+        post(self.seller, "eraseHistory")
+        self.assertFalse(state(self.seller)["history"])
+        with patch.dict(os.environ, GEMINI_API_KEY="test", GEMINI_ADULT_PILOT="1"):
+            post(self.seller, "diagnose", 503, photo=image(), **params)
+        outbound.assert_not_called()
+
     def test_no_sms_or_admin_bypass(self):
         self.assertEqual(self.register(self.buyer, "Nahom Zeme").status_code, 403)
         self.assertEqual(

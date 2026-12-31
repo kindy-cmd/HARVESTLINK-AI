@@ -699,3 +699,57 @@ html.night {
 .panel a {
   color: inherit;
 }
+.leaf-intro {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  background: #e1f2db;
+  color: #17412d;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.leaf-check {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 20px 0 12px;
+}
+.leaf-check label:not(.check) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.leaf-check input[type="file"] {
+  background: transparent;
+  border: 1px dashed #70977c;
+  padding: 10px;
+  font-size: 14px;
+}
+.leaf-check input::file-selector-button {
+  background: #e1f2db;
+  color: #17412d;
+  border: 0;
+  border-radius: 7px;
+  padding: 9px 12px;
+  font-weight: 600;
+  margin-right: 10px;
+  cursor: pointer;
+}
+.leaf-check output:empty {
+  display: none;
+}
+.leaf-check .leaf-result,
+.leaf-check .leaf-retry {
+  border-radius: 12px;
+  padding: 16px;
+  line-height: 1.5;
+  background: #e1f2db;
+  color: #17412d;
+  scroll-margin-bottom: 110px;
+}
+.leaf-check .leaf-result strong {
+  color: inherit;
+  font-weight: 750;
+}
+.leaf-check .leaf-retry {
+  background: #fff3d6;
+  color: #603d0b;
+}

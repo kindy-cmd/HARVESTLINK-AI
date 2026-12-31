@@ -524,7 +524,95 @@ function listingMenu(x) {
   }
   return html;
 }
+function leafCheck() {
+  const intro =
+    '<div class="leaf-intro">' +
+    icon("leaf") +
+    t("AI leaf check", "የቅጠል ምርመራ በ AI", "Sakatta'iinsa baalaa AI") +
+    "</div><p>" +
+    t(
+      "Photograph one leaf in daylight against a plain background. Fill the frame and leave people out of the photo.",
+      "አንድ ቅጠል በቀን ብርሃን በአንድ ቀለም ዳራ ላይ በቅርብ ፎቶ ያንሱ። ሰዎችን በፎቶው ውስጥ አያካትቱ።",
+      "Baala tokko ifa guyyaatiin duubbee halluu tokko qabu irratti dhiyeessii suuraa kaasi. Namoota hin hammatin.",
+    ) +
+    "</p>";
+  if (!state.me)
+    return intro + btn(t("Sign in", "ግባ"), "account()", "user", "primary");
+  if (!state.me.approved)
+    return (
+      intro +
+      "<p>" +
+      t(
+        "An administrator must approve your account before you can check a leaf.",
+        "ቅጠል ለመመርመር መለያዎ በአስተዳዳሪ መጽደቅ አለበት።",
+        "Baala sakatta'uuf bulchaan herrega kee mirkaneessuu qaba.",
+      ) +
+      "</p>"
+    );
+  const crops = [
+    ["maize", t("Maize", "በቆሎ", "Boqqolloo")],
+    ["potato", t("Potato", "ድንች", "Dinichaa")],
+    ["tomato", t("Tomato", "ቲማቲም", "Timaatima")],
+    ["pepper", t("Bell pepper", "ቃሪያ (ደወል)", "Qaaraa mi'aawaa")],
+  ];
+  return (
+    intro +
+    '<form class="leaf-check" onsubmit="submitForm(event,\'diagnose\')" onchange="resetLeafResult(this)">' +
+    "<label>" +
+    t("Crop", "ሰብል", "Midhaan") +
+    '<select name="crop" required><option value="">' +
+    t("Choose a crop", "ሰብል ይምረጡ", "Midhaan filadhu") +
+    "</option>" +
+    crops
+      .map(([id, text]) => '<option value="' + id + '">' + text + "</option>")
+      .join("") +
+    "</select></label>" +
+    "<label>" +
+    t("Leaf photo", "የቅጠል ፎቶ", "Suuraa baalaa") +
+    '<input type="file" name="photo" required accept="image/jpeg,image/png,image/webp" onchange="previewLeaf(this)"></label>' +
+    '<img class="detailPhoto" alt="' +
+    t("Selected leaf", "የተመረጠው ቅጠል", "Baala filatame") +
+    '" hidden>' +
+    '<label class="check"><input type="checkbox" name="consent" value="yes" required>' +
+    t(
+      "I agree to send this photo to EthioFarm for analysis. Only the written advice is saved in my history.",
+      "ፎቶው ለምርመራ ወደ EthioFarm እንዲላክ እስማማለሁ። የጽሑፍ ምክሩ ብቻ በታሪኬ ውስጥ ይቀመጣል።",
+      "Suuraa kana qorannoof gara EthioFarm erguuf nan waliigala. Gorsi barreeffamaa qofti seenaa koo keessatti kuufama.",
+    ) +
+    '</label><button class="primary">' +
+    icon("scan-line") +
+    t("Analyze photo", "ፎቶ መርምር", "Suuraa qoradhu") +
+    '</button><output aria-live="polite"></output></form><small>' +
+    t(
+      "Experimental AI. A photo alone cannot confirm a disease. Ask a local agricultural adviser before treatment.",
+      "ይህ የሙከራ AI ነው። ፎቶ ብቻ በሽታን አያረጋግጥም። ከሕክምና በፊት የግብርና ባለሙያ ያማክሩ።",
+      "AI yaalii irra jiru. Suuraan qofti dhukkuba hin mirkaneessu. Yaala dura ogeessa qonnaa gaafadhu.",
+    ) +
+    "</small>"
+  );
+}
+
+function resetLeafResult(form) {
+  form.querySelector("output").textContent = "";
+}
+
+function previewLeaf(input) {
+  const img = input.form.querySelector("img");
+  input.form.elements.consent.checked = false;
+  img.hidden = true;
+  img.removeAttribute("src");
+  if (!input.files.length) return;
+  const url = URL.createObjectURL(input.files[0]);
+  img.onload = () => {
+    img.hidden = false;
+    URL.revokeObjectURL(url);
+  };
+  img.onerror = () => URL.revokeObjectURL(url);
+  img.src = url;
+}
+
 function aiForm() {
+  if (state.ai === "CropGuard") return leafCheck();
   if (!state.ai)
     return (
       "<p>" +

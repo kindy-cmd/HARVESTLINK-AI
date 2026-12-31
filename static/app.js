@@ -228,15 +228,29 @@ async function submitForm(e, action) {
     submit = f.querySelector("button");
   submit.disabled = true;
   out.textContent = "…";
+  const leaf = action === "diagnose";
+  if (leaf) {
+    out.className = "error";
+    out.textContent = t(
+      "Checking leaf…",
+      "ቅጠሉ እየተመረመረ ነው…",
+      "Baalli sakatta'amaa jira…",
+    );
+    f.querySelectorAll("input,select").forEach((el) => (el.disabled = true));
+  }
   try {
     let file = data.get("photo");
     if (file?.size) {
       let img = await createImageBitmap(file),
         canvas = document.createElement("canvas"),
-        ratio = Math.min(1, 1000 / Math.max(img.width, img.height));
+        ratio = Math.min(
+          1,
+          (leaf ? 512 : 1000) / Math.max(img.width, img.height),
+        );
       canvas.width = img.width * ratio;
       canvas.height = img.height * ratio;
       canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      img.close();
       data.set(
         "photo",
         await new Promise((resolve) =>
@@ -269,6 +283,22 @@ async function submitForm(e, action) {
         r.status !== 401
           ? t("Check your input or refresh.", "መረጃውን ያረጋግጡ።")
           : (await r.text()).slice(0, 150);
+      return;
+    }
+    if (leaf) {
+      const reply = await r.json();
+      f.reset();
+      previewLeaf(f.elements.photo);
+      out.className = reply.matched ? "leaf-result" : "leaf-retry";
+      if (reply.matched) {
+        const [title, ...steps] = reply.result.split("\n\n");
+        const heading = document.createElement("strong");
+        heading.textContent = title;
+        out.replaceChildren(heading, "\n\n" + steps.join("\n\n"));
+      } else {
+        out.textContent = reply.result;
+      }
+      out.scrollIntoView({ block: "nearest" });
       return;
     }
     if (action === "otp") {
@@ -313,8 +343,11 @@ async function submitForm(e, action) {
     out.textContent = t(
       "Check the connection or image format.",
       "ግንኙነት ወይም ፎቶ ያረጋግጡ።",
+      "Intarneetii yookaan gosa suuraa mirkaneessi.",
     );
   } finally {
+    if (leaf)
+      f.querySelectorAll("input,select").forEach((el) => (el.disabled = false));
     submit.disabled = false;
   }
 }
@@ -424,7 +457,7 @@ function offers() {
 }
 function doctor() {
   main.innerHTML =
-    `<section class="panel"><h2>${t("Crop doctor", "የሰብል ጤና")}</h2><p>${t("Use a clear daylight photo of one affected leaf. AI can be wrong. Confirm with a local agricultural adviser.", "የተጎዳውን ቅጠል በብርሃን ፎቶ ያንሱ። ውጤቱን ከግብርና ባለሙያ ጋር ያረጋግጡ።")}</p>${aiForm()}</section>
+    `<section class="panel"><h2>${t("Crop doctor", "የሰብል ጤና")}</h2>${state.ai === "CropGuard" ? "" : "<p>" + t("Use a clear daylight photo of one affected leaf. AI can be wrong. Confirm with a local agricultural adviser.", "የተጎዳውን ቅጠል በብርሃን ፎቶ ያንሱ። ውጤቱን ከግብርና ባለሙያ ጋር ያረጋግጡ።") + "</p>"}${aiForm()}</section>
 <section class="panel"><h2>${t("Field guide", "የእርሻ ምክር")}</h2>
 <p>${t("Leaf spots · Avoid wetting leaves when watering. Clean tools between plants and ask an extension worker about spreading spots.", "የቅጠል ነጠብጣብ · ውሃ ሲያጠጡ ቅጠሉን አያርጥቡ። መሳሪያዎችን ያጽዱ። ባለሙያ ያማክሩ።")}</p>
 <p>${t("Yellow leaves · Check for waterlogged soil and inspect leaf undersides for pests before applying fertilizer.", "ቢጫ ቅጠል · ማዳበሪያ ከመጠቀም በፊት የውሃ መተኛትና በቅጠል ስር ተባይ መኖሩን ያረጋግጡ።")}</p>

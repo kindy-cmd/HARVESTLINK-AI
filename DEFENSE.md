@@ -8,7 +8,7 @@ A farmer may know the asking price for a crop but still lose money transporting 
 
 With the [free setup](SETUP.md), PostgreSQL on Supabase stores records and compressed listing images in a private schema. Flask enforces user permissions. Direct browser access to the database is not used. Free registration uses a username and password. Users save a one-time recovery code, and each owner claims their account using a private activation code. These flows replace SMS in the free pilot. No sample accounts are available on a shared database.
 
-Choose the mode you actually demonstrated. The classroom sandbox uses temporary SQLite and a role switcher. The paid SMS and OpenAI examples below describe the separate legacy backend. The school site uses the field guide and Academy. Do not claim a working live AI diagnosis, real SMS, or field-level results without evidence.
+Choose the mode you actually demonstrated. The classroom sandbox uses temporary SQLite and a role switcher. The paid SMS and OpenAI examples below describe the separate legacy backend. The shared school site uses CropGuard on its own server alongside the field guide and Academy. Do not claim a working live AI diagnosis, real SMS, or field-level results without evidence.
 
 ## Six-slide presentation and demonstration
 
@@ -16,7 +16,7 @@ Choose the mode you actually demonstrated. The classroom sandbox uses temporary 
 2. **Connect sellers and buyers.** Activate both owners privately in shared mode. Then register a farmer and buyer in separate browser profiles. Approve the farmer in the admin panel. Post a crop, filter by location and price, send a message and counter an offer. Acceptance closes the listing. Partners arrange payment and delivery directly.
 3. **Compare real costs.** Enter a dated cooperative price with its source. Distinguish it from asking prices and clearly marked examples. Selling 50 kg at 80 ETB/kg brings 4,000 ETB revenue. After 500 ETB production, 125 ETB transport and 100 ETB other costs, expected profit is 3,275 ETB.
 4. **Reduce waste.** Post teff straw under animal feed and use the feed filter. Check quantity, location and suitability with the seller. Avoid moldy or contaminated feed.
-5. **Check crop health.** Photograph one affected leaf in daylight. The browser compresses the image. The server requests possible causes, uncertainty and practical next steps in the selected language. Show saved advice in the dashboard. No validated accuracy percentage is available. Confirm severe cases with an extension worker.
+5. **Check crop health.** Select maize, potato, tomato or bell pepper. Photograph one affected leaf in daylight. The browser compresses it. The server runs a pretrained [CropGuard classifier](models/README.md) on the image and its reflection. Show how it can return a possible match with written guidance, or ask for a clearer photo. Only the text of matched advice appears in the member’s history. We have no independent field accuracy estimate. Consult a local extension worker before treatment.
 6. **Plan around weather.** Select a nearby town and explain how rain probability affects the decision to cover harvested grain. Forecasts are estimates for selected coordinates. Compare with local conditions before acting.
 
 ## Questions from judges
@@ -34,7 +34,7 @@ Choose the mode you actually demonstrated. The classroom sandbox uses temporary 
 ## Before presenting
 
 - Verify the public HTTPS link on a separate phone over mobile data.
-- Test real SMS delivery, recovery, approval, selling, negotiation and price entry.
+- Test account recovery, approval, selling, negotiation and price entry. The school version uses passwords and recovery codes.
 - Check a live forecast and AI response, then test a slow connection and reconnect.
 - Have local speakers review translations and an agricultural adviser check guidance.
 - Report any unavailable services honestly and show the relevant fallback.

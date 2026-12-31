@@ -2,7 +2,7 @@ import os, sqlite3, secrets, io, base64, json, urllib.request
 from pathlib import Path
 from flask import Flask, request, g, abort, jsonify, send_from_directory
 import accounts as ac
-import storage, free_accounts, gemini
+import storage, free_accounts, gemini, cropguard
 from PIL import Image, ImageOps
 
 app = Flask(__name__)
@@ -134,6 +134,14 @@ def photos(name):
     return send_from_directory(g.folder, name)
 
 
+def crop_doctor():
+    if gemini.enabled():
+        return "Gemini"
+    if app.config["FREE_ACCOUNTS"]:
+        return "CropGuard" if cropguard.MODEL.is_file() else None
+    return "OpenAI" if os.getenv("OPENAI_API_KEY") else None
+
+
 @app.get("/status")
 def status():
     """Read-only readiness check. Never return connection strings or user data."""
@@ -154,6 +162,7 @@ def status():
             mode=mode,
             database="connected" if shared else "local",
             gemini="configured" if gemini.enabled() else "off",
+            crop_doctor=crop_doctor() or "guide",
         ),
         200,
         {"Cache-Control": "no-store"},
@@ -183,15 +192,7 @@ def state():
             offers=offers,
             passwordAccounts=app.config["FREE_ACCOUNTS"],
             shared=shared,
-            ai=(
-                "Gemini"
-                if gemini.enabled()
-                else (
-                    "OpenAI"
-                    if not app.config["FREE_ACCOUNTS"] and os.getenv("OPENAI_API_KEY")
-                    else None
-                )
-            ),
+            ai=crop_doctor(),
             **ac.extra(),
         ),
         200,
@@ -269,6 +270,33 @@ def change(action):
         return "OK"
     if request.form.get("queuedOwner", str(g.uid)) != str(g.uid):
         abort(403)
+    if action == "diagnose":
+        # Separate endpoint so an old form can never send this photo to a cloud AI.
+        if crop_doctor() != "CropGuard":
+            abort(503, "Leaf screening is off. Refresh Crop doctor.")
+        if not g.me["approved"]:
+            abort(403, "Member approval required.")
+        crop, lang = field("crop"), field("lang", 3)
+        if crop not in cropguard.CROPS or lang not in cropguard.LANGUAGES:
+            abort(400, "Choose a supported crop and language.")
+        if request.form.get("consent") != "yes":
+            abort(400, "Confirm the photo privacy notice first.")
+        ac.limit("leaf:" + str(g.uid), 10)
+        ac.limit("leaf:total", 100)
+        jpeg = photo()
+        try:
+            index = cropguard.classify(jpeg, crop)
+        except (ImportError, OSError, RuntimeError, ValueError):
+            app.logger.error("CropGuard could not process a photo.")
+            abort(503, "Leaf screening unavailable. Use the field guide.")
+        if index is None:
+            return jsonify(
+                matched=False, result=cropguard.RETRY[cropguard.LANGUAGES[lang]]
+            )
+        result = cropguard.advice(index, lang)
+        q("insert into diagnoses values(?,?,?,?)", (g.uid, result, lang, ac.now()))
+        db.commit()
+        return jsonify(matched=True, result=result)
     if action in ("scan", "ask") and (
         gemini.enabled() or app.config["FREE_ACCOUNTS"] or action == "ask"
     ):
