@@ -294,6 +294,7 @@ async function submitForm(e, action) {
     if (leaf) {
       const reply = await r.json();
       f.reset();
+      if (!reply.matched) f.elements.crop.value = data.get("crop");
       resetLeafResult(f);
       previewLeaf(f.elements.photo);
       out.className = reply.matched ? "leaf-result" : "leaf-retry";
@@ -304,6 +305,15 @@ async function submitForm(e, action) {
         out.replaceChildren(heading, "\n\n" + steps.join("\n\n"));
       } else {
         out.textContent = reply.result;
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = t(
+          "Try another photo",
+          "ሌላ ፎቶ ይሞክሩ",
+          "Suuraa biraa yaali",
+        );
+        retry.onclick = () => f.elements.photo.click();
+        out.append(retry);
       }
       out.scrollIntoView({ block: "nearest" });
       return;

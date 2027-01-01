@@ -1,4 +1,4 @@
-const cache = "ethiofarm-v8";
+const cache = "ethiofarm-v9";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
@@ -8,9 +8,9 @@ self.addEventListener("install", (e) =>
           "/",
           "/?page=crop-doctor",
           ...[
-            "app.js?v=8",
-            "portal.js?v=8",
-            "style.css?v=8",
+            "app.js?v=9",
+            "portal.js?v=9",
+            "style.css?v=9",
             "icons.svg",
             "farm.svg",
             "1F331.svg",

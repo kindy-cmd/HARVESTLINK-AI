@@ -70,6 +70,45 @@ class LeafModel(unittest.TestCase):
             self.assertEqual(cg.classify(jpeg, crop), index)
         mobile.assert_not_called()
 
+    @patch("cropguard._predict_potato")
+    def test_potato_retry_requires_the_same_disease_in_all_views(self, predict):
+        image = Image.new("RGB", (240, 200), "green")
+        image.paste("darkgreen", (0, 0, 120, 200))
+        buf = io.BytesIO()
+        image.save(buf, "JPEG")
+        jpeg = buf.getvalue()
+
+        def pair(index, score):
+            return np.eye(38)[index] * score, np.eye(38)[index] * score
+
+        for index in (20, 21):
+            for retry, expected in [
+                (pair(index, 0.90), (index, None)),
+                (pair(index, 0.84), (None, "uncertain")),
+                (pair(41 - index, 0.99), (None, "uncertain")),
+                ((np.eye(38)[index], np.eye(38)[22]), (None, "uncertain")),
+                (None, (None, "uncertain")),
+            ]:
+                predict.reset_mock()
+                predict.side_effect = [pair(index, 0.61), retry]
+                self.assertEqual(cg.screen(jpeg, "potato"), expected)
+                self.assertEqual(predict.call_count, 2)
+                self.assertEqual(predict.call_args.args[0].size, (200, 240))
+        for first, reason in [
+            (None, "leaf"),
+            (pair(21, 0.49), "uncertain"),
+            (pair(22, 0.80), "uncertain"),
+            (pair(30, 0.92), "crop"),
+            ((np.eye(38)[20], np.eye(38)[21]), "uncertain"),
+        ]:
+            predict.reset_mock()
+            predict.side_effect = [first]
+            self.assertEqual(cg.screen(jpeg, "potato"), (None, reason))
+            predict.assert_called_once()
+        for translations in cg.RETRY.values():
+            self.assertEqual(len(translations), len(cg.LANGUAGES))
+            self.assertTrue(all(translations))
+
     @patch("cropguard._predict")
     def test_rejects_poor_input_and_unreliable_matches(self, predict):
         buf = io.BytesIO()

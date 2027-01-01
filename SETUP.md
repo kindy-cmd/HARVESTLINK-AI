@@ -53,7 +53,9 @@ No AI account or API key is needed. The shared service includes [two local model
 3. Read the notice and select **Analyze photo**. For a classroom example, try this [PlantVillage maize photo](https://raw.githubusercontent.com/spMohanty/PlantVillage-Dataset/master/raw/color/Corn_%28maize%29___Common_rust_/RS_Rust%201563.JPG) with **Maize**. It is labeled common rust.
 4. Check **Your name → Diagnosis history**. Only written advice from a match is saved. To test a mismatch, try the same photo with **Bell pepper** selected. A request for another picture should leave history unchanged.
 
-To check the potato update, select **Potato**. Look for the MobileNetV2 notice and try [a public Holeta example labeled late blight](https://raw.githubusercontent.com/yardimciserdar/Potato-Leaf-Project/cf3e0e5b4926905e988fd72dd9948eb73f49a7df/Potato_health/Late%20Blight/Late_Blight%20%28449%29.jpg). This image produced a possible match in our mobile browser test. Most photos in the local sample gave no clear answer. An unclear result cannot rule out disease.
+To check the potato update, select **Potato**. Try the [PlantVillage early-blight example](https://raw.githubusercontent.com/spMohanty/PlantVillage-Dataset/master/raw/color/Potato___Early_blight/001187a0-57ab-4329-baff-e7246a9edeb0___RS_Early.B%208178.JPG) or the [Holeta late-blight example](https://raw.githubusercontent.com/yardimciserdar/Potato-Leaf-Project/cf3e0e5b4926905e988fd72dd9948eb73f49a7df/Potato_health/Late%20Blight/Late_Blight%20%28457%29.jpg). Both produced possible matches in our mobile browser test. Most Holeta photos gave no clear answer. An unclear result cannot rule out disease.
+
+If the result is unclear, follow the tip and tap **Try another photo**. The form keeps the selected crop. Choose a different photo and review the consent checkbox again before submitting.
 
 A match is a suggestion. Confirm it with a local extension worker before treating a crop. With no connection, use the Field guide and Academy.
 

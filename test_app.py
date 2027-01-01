@@ -282,9 +282,17 @@ class Pilot(unittest.TestCase):
             photo=(io.BytesIO(b"not an image"), "bad.jpg"),
             **params,
         )
-        post(self.seller, "diagnose", photo=image(), **params)
+        retry = self.seller.post(
+            "/api/diagnose",
+            headers={"X-EthioFarm": "1"},
+            data=dict(photo=image(), **params),
+        )
+        self.assertEqual(retry.status_code, 200)
+        self.assertFalse(retry.json["matched"])
+        self.assertEqual(retry.json["reason"], "small")
+        self.assertIn("too small", retry.json["result"])
         self.assertFalse(state(self.seller)["history"])
-        with patch("cropguard.classify", return_value=8):
+        with patch("cropguard.screen", return_value=(8, None)):
             post(self.seller, "diagnose", photo=image(), **params)
         result = state(self.seller)["history"][0]
         self.assertIn("Common rust", result["result"])
@@ -293,7 +301,7 @@ class Pilot(unittest.TestCase):
         post(self.seller, "eraseHistory")
         self.assertFalse(state(self.seller)["history"])
         with self.assertLogs(app.logger, level="ERROR"), patch(
-            "cropguard.classify", side_effect=RuntimeError
+            "cropguard.screen", side_effect=RuntimeError
         ):
             post(
                 self.seller,

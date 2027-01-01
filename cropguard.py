@@ -53,11 +53,29 @@ LABELS = {
     37: ("tomato", None),
 }
 
-RETRY = (
-    "No clear match. Check the crop and retake a sharp daylight photo of one leaf against a plain background. If symptoms persist, ask a local extension worker.",
-    "ግልጽ ውጤት አልተገኘም። የሰብሉን ዓይነት ያረጋግጡ። አንድ ቅጠል በቀን ብርሃን በአንድ ቀለም ዳራ ላይ እንደገና ፎቶ ያንሱ። ምልክቶቹ ከቀጠሉ የግብርና ባለሙያ ያማክሩ።",
-    "Bu'aan ifa miti. Midhaan filatte mirkaneessi. Baala tokko duubbee halluu tokko qabu irratti ifa guyyaatiin irra deebi'ii suuraa kaasi. Mallattoon yoo itti fufe ogeessa qonnaa gaafadhu.",
-)
+RETRY = {
+    "small": (
+        "This photo is too small to check. Use the original photo or move closer and take a new one.",
+        "ፎቶው ለምርመራ በጣም ትንሽ ነው። ዋናውን ፎቶ ይጠቀሙ ወይም ቀረብ ብለው እንደገና ያንሱ።",
+        "Suuraan kun baay’ee xiqqaadha. Suuraa jalqabaa fayyadami yookaan itti dhiyaadhuu suuraa haaraa kaasi.",
+    ),
+    "leaf": (
+        "The model could not see enough leaf detail. Fill the frame with one leaf in daylight. Tap the damaged area to focus.",
+        "ሞዴሉ በቂ የቅጠል ዝርዝር ማየት አልቻለም። አንድ ቅጠል በቀን ብርሃን ማያውን እንዲሞላ ያንሱ። የተጎዳውን ክፍል በማያው ላይ ይንኩ።",
+        "Ibsi baalaa gahaan hin mul’anne. Ifa guyyaatiin baalli tokko akka iskiriinii guutu godhi. Bakka miidhame irratti tuqi.",
+    ),
+    "crop": (
+        "The model could not confirm the selected crop. Check the crop name and photograph one whole leaf against a plain background.",
+        "ሞዴሉ የተመረጠውን ሰብል ማረጋገጥ አልቻለም። የሰብሉን ስም ያረጋግጡ። አንድ ሙሉ ቅጠል በአንድ ቀለም ዳራ ላይ ያንሱ።",
+        "Moodeelichi midhaan filatte mirkaneessuu hin dandeenye. Maqaa midhaanii mirkaneessi. Baala guutuu tokko duubbee halluu tokko qabu irratti kaasi.",
+    ),
+    "uncertain": (
+        "The model is unsure. Try a different affected leaf and keep the edges of the spots in focus. This result cannot rule out disease.",
+        "ሞዴሉ እርግጠኛ አይደለም። ሌላ የተጎዳ ቅጠል ያንሱ። የነጠብጣቦቹ ጠርዞች በግልጽ ይታዩ። ይህ ውጤት በሽታ አለመኖሩን አያረጋግጥም።",
+        "Moodeelichi mirkanaa’aa miti. Baala miidhame kan biraa kaasi. Qarri tuqaalee ifatti haa mul’atu. Bu’aan kun dhukkubni akka hin jirre hin mirkaneessu.",
+    ),
+}
+
 FOLLOW_UP = (
     "The model can be wrong. Confirm with a local extension worker before treating the crop.",
     "ውጤቱ ሊሳሳት ይችላል። እርምጃ ከመውሰድዎ በፊት የአካባቢዎን የግብርና ባለሙያ ያማክሩ።",
@@ -167,30 +185,46 @@ def _predict_potato(image):
     return scores[0], mirror[0]
 
 
-def classify(jpeg, crop):
-    """Return a supported label index or abstain. Scores are not clinical probabilities."""
+def screen(jpeg, crop):
+    """Return (label, None) for a match or (None, retry reason) otherwise."""
     import numpy as np
 
     with Image.open(io.BytesIO(jpeg)) as image:
         if min(image.size) < 160:
-            return None
+            return None, "small"
         original = image.convert("RGB")
         rgb = np.asarray(original.resize((224, 224)), dtype=np.float32)
     # Reject flat, dark and non-leaf-like inputs before the closed-set model.
     r, g, b = rgb.transpose(2, 0, 1)
     foliage = (g > b + 10) & (g > r * 0.8) & (g > 35)
     if foliage.mean() < 0.10 or g.std() < 12:
-        return None
+        return None, "leaf"
     if crop == "potato":
         scores = _predict_potato(original)
         if scores is None:
-            return None
+            return None, "leaf"
         a, b = scores
     else:
         a, b = _predict(rgb)
     index = int(a.argmax())
     if index not in LABELS or LABELS[index][0] != crop:
-        return None
-    if b.argmax() != index or not (a[index] >= 0.85 and b[index] >= 0.85):
-        return None
-    return index
+        return None, "crop"
+    if b.argmax() != index:
+        return None, "uncertain"
+    if a[index] >= 0.85 and b[index] >= 0.85:
+        return index, None
+
+    # Retry only a consistent potato disease candidate. Never turn an
+    # uncertain scan into a healthy result or switch to a different label.
+    if index in (20, 21) and a[index] >= 0.5 and b[index] >= 0.5:
+        rotated = _predict_potato(original.transpose(Image.Transpose.ROTATE_90))
+        if rotated is not None and all(
+            view.argmax() == index and view[index] >= 0.85 for view in rotated
+        ):
+            return index, None
+    return None, "uncertain"
+
+
+def classify(jpeg, crop):
+    """Index-only interface for offline comparisons."""
+    return screen(jpeg, crop)[0]

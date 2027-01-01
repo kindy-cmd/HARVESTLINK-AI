@@ -296,13 +296,15 @@ def change(action):
         ac.limit("leaf:total", 100)
         jpeg = photo()
         try:
-            index = cropguard.classify(jpeg, crop)
+            index, reason = cropguard.screen(jpeg, crop)
         except (ImportError, OSError, RuntimeError, ValueError):
             app.logger.error("Leaf screening failed for %s.", crop)
             abort(503, "Leaf screening unavailable. Use the field guide.")
         if index is None:
             return jsonify(
-                matched=False, result=cropguard.RETRY[cropguard.LANGUAGES[lang]]
+                matched=False,
+                reason=reason,
+                result=cropguard.RETRY[reason][cropguard.LANGUAGES[lang]],
             )
         result = cropguard.advice(index, lang)
         q("insert into diagnoses values(?,?,?,?)", (g.uid, result, lang, ac.now()))

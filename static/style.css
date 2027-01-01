@@ -753,3 +753,11 @@ html.night {
   background: #fff3d6;
   color: #603d0b;
 }
+
+.leaf-check .leaf-retry button {
+  display: block;
+  margin-top: 12px;
+  background: #fff;
+  color: #16452f;
+  border: 1px solid #b59055;
+}
