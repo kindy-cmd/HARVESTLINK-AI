@@ -2,7 +2,7 @@ const $ = (s) => document.querySelector(s),
   main = $("main"),
   dialog = $("dialog");
 let am = localStorage.lang === "am",
-  page = 0,
+  page = new URLSearchParams(location.search).get("page") === "crop-doctor" ? 1 : 0,
   category = 0,
   query = "",
   state = { items: [], offers: [] };
@@ -77,6 +77,12 @@ function notice(msg) {
   setTimeout(() => (a.hidden = true), 4500);
 }
 function go(n) {
+  if (page === 1 || n === 1) {
+    const url = new URL(location.href);
+    if (n === 1) url.searchParams.set("page", "crop-doctor");
+    else url.searchParams.delete("page");
+    history.replaceState(null, "", url);
+  }
   page = n;
   dialog.close();
   window.scrollTo(0, 0);
@@ -331,7 +337,7 @@ async function submitForm(e, action) {
         ? 4
         : action === "logout"
           ? 0
-          : ["verify", "login", "message", "signin"].includes(action)
+          : ["verify", "login", "message", "signin"].includes(action) && page !== 1
             ? 5
             : page,
     );

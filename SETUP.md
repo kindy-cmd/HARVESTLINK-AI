@@ -48,7 +48,7 @@ Check [the status page](https://ethiofarm-preview.onrender.com/status). Look for
 
 No AI account or API key is needed. The shared service includes [two local models](models/README.md). On the [status page](https://ethiofarm-preview.onrender.com/status), look under `leaf_models` for `"potato":"Husain MobileNetV2"`. The other crops use CropGuard. The top-level `crop_doctor` value stays `CropGuard` for older browsers. Check that `gemini` is `off`. If you see the old page, close all EthioFarm tabs and reopen the site.
 
-1. Sign in as an approved member or owner and select **Crop doctor → AI leaf check**.
+1. Open [Crop Doctor](https://ethiofarm-preview.onrender.com/?page=crop-doctor) and sign in as an approved member or owner. Look for **AI leaf check**.
 2. Select maize, potato, tomato or bell pepper. Choose a sharp daylight photo of one leaf. Keep people and identifying details out of the photo.
 3. Read the notice and select **Analyze photo**. For a classroom example, try this [PlantVillage maize photo](https://raw.githubusercontent.com/spMohanty/PlantVillage-Dataset/master/raw/color/Corn_%28maize%29___Common_rust_/RS_Rust%201563.JPG) with **Maize**. It is labeled common rust.
 4. Check **Your name → Diagnosis history**. Only written advice from a match is saved. To test a mismatch, try the same photo with **Bell pepper** selected. A request for another picture should leave history unchanged.
@@ -69,6 +69,8 @@ For a separate, eligible deployment restricted to adults, first review [Google�
 4. If quota runs out, use the guides and wait. No automatic paid provider fallback exists on the free service. To turn it off, remove GEMINI_ADULT_PILOT and the key.
 
 ## Troubleshooting
+
+- **Crop Doctor only shows the guide** — Open [status](https://ethiofarm-preview.onrender.com/status). With `mode` set to `shared` and `leaf_models.potato` set to `Husain MobileNetV2`, reopen the [direct Crop Doctor link](https://ethiofarm-preview.onrender.com/?page=crop-doctor) to load the current page. With `mode` set to `demo`, check DATABASE_URL. If `leaf_models` is missing in shared mode, check the live commit in Render. Deploy the latest main commit if needed. If the build cannot find ai-edge-litert, check whether a PYTHON_VERSION setting overrides the project's Python 3.12 selection.
 
 - **Demo still visible** — Check DATABASE_URL is on the web service, not only in the Blueprint. Verify main deployed. Close old tabs and open a private tab to clear the previous service worker.
 - **Build or startup failure** — Check that SESSION_SECRET has at least 32 characters, the project is active and the URI is the session pooler. Verify the database password. Do not disable TLS verification. Share only redacted error text.

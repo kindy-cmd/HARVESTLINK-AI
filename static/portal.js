@@ -27,8 +27,6 @@ const oromo = {
   "Forecast unavailable. Check your connection and try again.":
     "Raagni hin argamu. Intarneetii keessan ilaalaa.",
   "Field guide": "Gorsa qonnaa",
-  "AI is unavailable. Use the guide below.":
-    "AI hin argamu. Gorsa armaan gadii dubbisaa.",
   "Leaf spots · Avoid wetting leaves when watering. Clean tools between plants and ask an extension worker about spreading spots.":
     "Tuqaa baalaa · Yeroo bishaan kennitan baala hin jiisinaa. Meeshaalee qulqulleessaa. Yoo babal’ate ogeessa qonnaa mariisisaa.",
   "Yellow leaves · Check for waterlogged soil and inspect leaf undersides for pests before applying fertilizer.":
@@ -621,14 +619,34 @@ function previewLeaf(input) {
 
 function aiForm() {
   if (state.ai === "CropGuard") return leafCheck();
+  if (state.offline)
+    return (
+      "<p>" +
+      t(
+        "Reconnect to check a leaf. The field guide is available below.",
+        "ቅጠል ለመመርመር እንደገና ከበይነ መረብ ጋር ይገናኙ። ከታች ያለውን መመሪያ ይመልከቱ።",
+        "Baala sakatta’uuf intarneetii irra deebi’ii wal qunnamsiisi. Gorsi qonnaa armaan gadi jira.",
+      ) +
+      "</p>" +
+      btn(t("Try again", "እንደገና ይሞክሩ", "Irra deebi’i"), "load()")
+    );
+  if (!state.ai && state.preview)
+    return t(
+      "This demo includes the field guide only. The shared website supports leaf checks.",
+      "ይህ ማሳያ የእርሻ ምክር ብቻ ይዟል። የቅጠል ምርመራ በጋራ ድረ ገጹ ላይ ይገኛል።",
+      "Agarsiisni kun gorsa qonnaa qofa qaba. Marsariitii waliinii irratti baala sakatta’uun ni danda’ama.",
+    );
   if (!state.ai)
     return (
       "<p>" +
       t(
-        "AI is unavailable. Use the guide below.",
-        "AI አይገኝም። የታችኛውን ምክር ይመልከቱ።",
+        "Leaf checks are unavailable on this server. Use the field guide below.",
+        "በዚህ አገልጋይ ላይ የቅጠል ምርመራ አይገኝም። ከታች ያለውን ምክር ይመልከቱ።",
+        "Sarvarii kana irratti baala sakatta’uun hin danda’amu. Gorsa armaan gadii dubbisi.",
       ) +
-      "</p>"
+      '</p><a href="/status">' +
+      t("Check service status", "የአገልግሎቱን ሁኔታ ይመልከቱ", "Haala tajaajilaa ilaali") +
+      "</a>"
     );
   if (!state.me) return btn(t("Sign in", "ግባ"), "account()");
   const gemini = state.ai === "Gemini";
