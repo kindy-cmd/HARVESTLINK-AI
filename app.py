@@ -304,7 +304,7 @@ def change(action):
             return jsonify(
                 matched=False,
                 reason=reason,
-                result=cropguard.RETRY[reason][cropguard.LANGUAGES[lang]],
+                result=cropguard.retry_advice(crop, reason, lang),
             )
         result = cropguard.advice(index, lang)
         q("insert into diagnoses values(?,?,?,?)", (g.uid, result, lang, ac.now()))

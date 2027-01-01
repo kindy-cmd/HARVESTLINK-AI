@@ -753,7 +753,17 @@ html.night {
   background: #fff3d6;
   color: #603d0b;
 }
-
+.leaf-guide {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #dbc393;
+  font-size: 15px;
+}
+.leaf-guide b {
+  font-size: 16px;
+}
 .leaf-check .leaf-retry button {
   display: block;
   margin-top: 12px;

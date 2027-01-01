@@ -304,7 +304,21 @@ async function submitForm(e, action) {
         heading.textContent = title;
         out.replaceChildren(heading, "\n\n" + steps.join("\n\n"));
       } else {
-        out.textContent = reply.result;
+        const [message, guide, ...tips] = reply.result.split("\n\n");
+        out.textContent = message;
+        if (guide) {
+          const comparison = document.createElement("span");
+          comparison.className = "leaf-guide";
+          const title = document.createElement("b");
+          title.textContent = guide;
+          comparison.append(title);
+          for (const text of tips) {
+            const tip = document.createElement("span");
+            tip.textContent = text;
+            comparison.append(tip);
+          }
+          out.append(comparison);
+        }
         const retry = document.createElement("button");
         retry.type = "button";
         retry.textContent = t(
@@ -631,4 +645,10 @@ function calculate() {
     "</span></strong>";
 }
 load();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+if ("serviceWorker" in navigator) {
+  // A new version of this script should update the offline copy immediately.
+  const version = new URL(document.currentScript.src).search;
+  navigator.serviceWorker.register("/sw.js" + version).catch(() => {
+    // The online site still works when offline storage is unavailable.
+  });
+}

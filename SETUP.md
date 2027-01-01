@@ -55,7 +55,9 @@ No AI account or API key is needed. The shared service includes [two local model
 
 To check the potato update, select **Potato**. Try the [PlantVillage early-blight example](https://raw.githubusercontent.com/spMohanty/PlantVillage-Dataset/master/raw/color/Potato___Early_blight/001187a0-57ab-4329-baff-e7246a9edeb0___RS_Early.B%208178.JPG) or the [Holeta late-blight example](https://raw.githubusercontent.com/yardimciserdar/Potato-Leaf-Project/cf3e0e5b4926905e988fd72dd9948eb73f49a7df/Potato_health/Late%20Blight/Late_Blight%20%28457%29.jpg). Both produced possible matches in our mobile browser test. Most Holeta photos gave no clear answer. An unclear result cannot rule out disease.
 
-If the result is unclear, follow the tip and tap **Try another photo**. The form keeps the selected crop. Choose a different photo and review the consent checkbox again before submitting.
+If the result is unclear, follow the tip and tap **Try another photo**. The form keeps the selected crop. Choose a different photo and review the consent checkbox again before submitting. If the button is missing, open the [updated Crop Doctor page](https://ethiofarm-preview.onrender.com/?page=crop-doctor&guide=10) while online.
+
+For a classroom example of uncertainty, try [this Holeta photo labeled late blight](https://raw.githubusercontent.com/yardimciserdar/Potato-Leaf-Project/cf3e0e5b4926905e988fd72dd9948eb73f49a7df/Potato_health/Late%20Blight/Late_Blight%20%28459%29.jpg) with **Potato** selected. In our browser test the model could not identify the disease confidently. The **Potato field guide** shows both sets of symptoms for comparison. Neither is a diagnosis, and the scan stays out of history.
 
 A match is a suggestion. Confirm it with a local extension worker before treating a crop. With no connection, use the Field guide and Academy.
 

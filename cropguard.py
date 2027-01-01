@@ -69,12 +69,46 @@ RETRY = {
         "ሞዴሉ የተመረጠውን ሰብል ማረጋገጥ አልቻለም። የሰብሉን ስም ያረጋግጡ። አንድ ሙሉ ቅጠል በአንድ ቀለም ዳራ ላይ ያንሱ።",
         "Moodeelichi midhaan filatte mirkaneessuu hin dandeenye. Maqaa midhaanii mirkaneessi. Baala guutuu tokko duubbee halluu tokko qabu irratti kaasi.",
     ),
+    "disagree": (
+        "Two views of this photo gave different results. Disease is still possible. Try another affected leaf.",
+        "ፎቶውን ከሁለት አቅጣጫ ሲመረምር ሞዴሉ የተለያዩ ውጤቶችን ሰጠ። በሽታ ሊኖር ይችላል። ሌላ የተጎዳ ቅጠል ይሞክሩ።",
+        "Suuraa kana kallattii lama irraa ilaaluun bu’aa adda addaa kenne. Dhukkubni jiraachuu danda’a. Baala miidhame kan biraa yaali.",
+    ),
     "uncertain": (
-        "The model is unsure. Try a different affected leaf and keep the edges of the spots in focus. This result cannot rule out disease.",
-        "ሞዴሉ እርግጠኛ አይደለም። ሌላ የተጎዳ ቅጠል ያንሱ። የነጠብጣቦቹ ጠርዞች በግልጽ ይታዩ። ይህ ውጤት በሽታ አለመኖሩን አያረጋግጥም።",
-        "Moodeelichi mirkanaa’aa miti. Baala miidhame kan biraa kaasi. Qarri tuqaalee ifatti haa mul’atu. Bu’aan kun dhukkubni akka hin jirre hin mirkaneessu.",
+        "The model found no confident match. Disease is still possible. Focus on the edges of the spots on another leaf.",
+        "ሞዴሉ ግልጽ ውጤት አላገኘም። በሽታ ሊኖር ይችላል። በሌላ ቅጠል ላይ የነጠብጣቦቹ ጠርዞች በግልጽ እንዲታዩ ፎቶ ያንሱ።",
+        "Moodeelichi bu’aa amansiisaa hin arganne. Dhukkubni jiraachuu danda’a. Baala biraa irratti qarri tuqaalee ifatti akka mul’atu suuraa kaasi.",
     ),
 }
+
+# The same comparison goes to every inconclusive potato scan, regardless of
+# which labels the model favored. Older clients display the plain text intact.
+POTATO_GUIDE = (
+    (
+        "Potato field guide",
+        "የድንች የመስክ መመሪያ",
+        "Qajeelfama dirree dinichaa",
+    ),
+    (
+        "Brown spots with rings and yellow edges can occur with early blight. Check older, lower leaves for similar spots.",
+        "በውስጣቸው ቀለበቶች ያሏቸውና ዙሪያቸው ቢጫ የሆነ ቡናማ ነጠብጣቦች የመጀመሪያ ቃጠሎ ምልክት ሊሆኑ ይችላሉ። የታችኛዎቹን የቆዩ ቅጠሎች ይመርምሩ።",
+        "Tuqaaleen bunni geengoo keessaa fi qarqara keelloo qaban mallattoo gubaa duraa ta’uu danda’u. Baalota moofaa jala jiran ilaali.",
+    ),
+    (
+        "Dark, wet-looking patches that spread quickly can occur with late blight. If you see these, contact a local extension worker today.",
+        "እርጥብ የሚመስሉና በፍጥነት የሚስፋፉ ጠቆር ያሉ ነጠብጣቦች የድንች ዋግ ምልክት ሊሆኑ ይችላሉ። ካዩዋቸው ዛሬውኑ የአካባቢዎን የግብርና ባለሙያ ያነጋግሩ።",
+        "Tuqaaleen gurraachoo jiidhaa fakkaatan kan saffisaan babal’atan mallattoo gubaa boodaa ta’uu danda’u. Yoo argite har’uma ogeessa qonnaa naannoo keetii qunnami.",
+    ),
+)
+
+
+def retry_advice(crop, reason, lang):
+    loc = LANGUAGES[lang]
+    parts = [RETRY[reason][loc]]
+    if crop == "potato" and reason in ("uncertain", "disagree"):
+        parts.extend(line[loc] for line in POTATO_GUIDE)
+    return "\n\n".join(parts)
+
 
 FOLLOW_UP = (
     "The model can be wrong. Confirm with a local extension worker before treating the crop.",
@@ -210,7 +244,7 @@ def screen(jpeg, crop):
     if index not in LABELS or LABELS[index][0] != crop:
         return None, "crop"
     if b.argmax() != index:
-        return None, "uncertain"
+        return None, "disagree"
     if a[index] >= 0.85 and b[index] >= 0.85:
         return index, None
 

@@ -99,7 +99,7 @@ class LeafModel(unittest.TestCase):
             (pair(21, 0.49), "uncertain"),
             (pair(22, 0.80), "uncertain"),
             (pair(30, 0.92), "crop"),
-            ((np.eye(38)[20], np.eye(38)[21]), "uncertain"),
+            ((np.eye(38)[20], np.eye(38)[21]), "disagree"),
         ]:
             predict.reset_mock()
             predict.side_effect = [first]
@@ -108,6 +108,20 @@ class LeafModel(unittest.TestCase):
         for translations in cg.RETRY.values():
             self.assertEqual(len(translations), len(cg.LANGUAGES))
             self.assertTrue(all(translations))
+
+    def test_potato_field_guide_is_separate_from_diagnosis(self):
+        for lang, loc in cg.LANGUAGES.items():
+            for crop in cg.CROPS:
+                for reason in cg.RETRY:
+                    parts = cg.retry_advice(crop, reason, lang).split("\n\n")
+                    self.assertEqual(parts[0], cg.RETRY[reason][loc])
+                    if crop == "potato" and reason in ("uncertain", "disagree"):
+                        self.assertEqual(
+                            parts[1:], [tip[loc] for tip in cg.POTATO_GUIDE]
+                        )
+                        self.assertTrue(all(parts))
+                    else:
+                        self.assertEqual(len(parts), 1)
 
     @patch("cropguard._predict")
     def test_rejects_poor_input_and_unreliable_matches(self, predict):

@@ -291,6 +291,20 @@ class Pilot(unittest.TestCase):
         self.assertFalse(retry.json["matched"])
         self.assertEqual(retry.json["reason"], "small")
         self.assertIn("too small", retry.json["result"])
+        for reason in ("uncertain", "disagree"):
+            with patch("cropguard.screen", return_value=(None, reason)):
+                response = self.seller.post(
+                    "/api/diagnose",
+                    headers={"X-EthioFarm": "1"},
+                    data=dict(params, crop="potato", photo=image()),
+                )
+            self.assertEqual(response.status_code, 200)
+            self.assertFalse(response.json["matched"])
+            self.assertEqual(response.json["reason"], reason)
+            self.assertIn("Potato field guide", response.json["result"])
+            self.assertIn("early blight", response.json["result"])
+            self.assertIn("late blight", response.json["result"])
+            self.assertNotIn("Possible match", response.json["result"])
         self.assertFalse(state(self.seller)["history"])
         with patch("cropguard.screen", return_value=(8, None)):
             post(self.seller, "diagnose", photo=image(), **params)

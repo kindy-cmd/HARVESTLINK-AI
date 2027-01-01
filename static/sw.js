@@ -1,4 +1,4 @@
-const cache = "ethiofarm-v9";
+const cache = "ethiofarm-v10";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
@@ -6,11 +6,10 @@ self.addEventListener("install", (e) =>
       .then((c) =>
         c.addAll([
           "/",
-          "/?page=crop-doctor",
           ...[
-            "app.js?v=9",
-            "portal.js?v=9",
-            "style.css?v=9",
+            "app.js?v=10",
+            "portal.js?v=10",
+            "style.css?v=10",
             "icons.svg",
             "farm.svg",
             "1F331.svg",
@@ -24,19 +23,37 @@ self.addEventListener("install", (e) =>
       .then(() => self.skipWaiting()),
   ),
 );
+
+// The HTML selects the current script versions. An old cached page can hide
+// new controls even when the API has already switched to the latest release.
+async function openPage(request) {
+  let response;
+  try {
+    response = await fetch(request, {
+      cache: "no-cache",
+      signal: AbortSignal.timeout?.(4500),
+    });
+    if (response.status < 500) return response;
+  } catch {
+    // Offline or waiting for the free server to wake up.
+  }
+  const fallback = await caches.open(cache).then((c) => c.match("/"));
+  return fallback || response || Response.error();
+}
+
 self.addEventListener("fetch", (e) => {
-  let u = new URL(e.request.url);
-  if (
-    u.origin === location.origin &&
-    e.request.method === "GET" &&
-    (u.pathname === "/" || u.pathname.startsWith("/static/"))
-  )
+  const u = new URL(e.request.url);
+  if (u.origin !== location.origin || e.request.method !== "GET") return;
+  if (u.pathname === "/" && e.request.mode === "navigate") {
+    e.respondWith(openPage(e.request));
+  } else if (u.pathname.startsWith("/static/")) {
     e.respondWith(
       caches
         .open(cache)
         .then((c) => c.match(e.request))
         .then((r) => r || fetch(e.request)),
     );
+  }
 });
 self.addEventListener("activate", (event) =>
   event.waitUntil(
@@ -48,6 +65,7 @@ self.addEventListener("activate", (event) =>
             .filter((k) => k.startsWith("ethiofarm-") && k !== cache)
             .map((k) => caches.delete(k)),
         ),
-      ),
+      )
+      .then(() => self.clients.claim()),
   ),
 );
