@@ -7,4 +7,20 @@
 <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21Z"/></symbol>
 <symbol id="weight" viewBox="0 0 24 24"><path d="M5 8h14l3 13H2Z"/><circle cx="12" cy="5" r="3"/></symbol>
 <symbol id="basket" viewBox="0 0 24 24"><path d="M2 10h20l-3 10H5L2 10Zm3 0 5-7m9 7-5-7m-2 10v4m4-4-.5 4M8 13l.5 4"/></symbol>
+
+<symbol id="camera" viewBox="0 0 24 24"><path d="M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2 M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14"/></symbol>
+<symbol id="drop" viewBox="0 0 24 24"><path d="M12 2C10 6 5 10 5 15a7 7 0 1 0 14 0C19 10 14 6 12 2Z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></symbol>
+<symbol id="cloud" viewBox="0 0 24 24"><path d="M7 19a5 5 0 1 1 0-10 7 7 0 0 1 13 2 4.2 4.2 0 0 1-2 8Z"/></symbol>
+<symbol id="rain" viewBox="0 0 24 24"><path d="M5 15a5 5 0 0 1 2-9 7 7 0 0 1 13 2 4 4 0 0 1-1 7 M10 13l-2 5m6-3-3 7m6-4-1 3"/></symbol>
+<symbol id="storm" viewBox="0 0 24 24"><path d="M5 16a5 5 0 0 1 1-10 7 7 0 0 1 14 2 4 4 0 0 1-1 8 M13 11l-4 6h6l-4 5"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2l9 4v5q0 6-9 11-9-5-9-11V6z M8 12l3 3 5-6"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><path d="M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 3.5a4 4 0 0 1 0 7M18 14a5 5 0 0 1 4 5v2"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M4 22V4c6-5 10 5 16 0v11c-6 5-10-5-16 0"/></symbol>
+<symbol id="message" viewBox="0 0 24 24"><path d="M5 3h14q3 0 3 3v9q0 3-3 3H8l-6 4V6q0-3 3-3Z M7 9h10m-10 4h6"/></symbol>
+<symbol id="logout" viewBox="0 0 24 24"><path d="M10 3H5Q3 3 3 5v14q0 2 2 2h5M9 12h12m-5-5 5 5-5 5"/></symbol>
+<symbol id="wallet" viewBox="0 0 24 24"><path d="M20 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5M21 12h-5a2 2 0 0 0 0 4h5"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
 </svg>

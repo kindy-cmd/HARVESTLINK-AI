@@ -223,68 +223,6 @@ function message(item, recipient) {
   );
 }
 const date = (stamp) => new Date(1000 * stamp).toLocaleString();
-function dashboard() {
-  let u = state.me;
-  if (!u) {
-    page = 0;
-    return market();
-  }
-  let mine = state.items.filter((x) => x.owner === u.id);
-  main.innerHTML = `<section class="panel"><div class="row"><h2>${esc(u.name)}</h2>${btn("↻", "load()")}</div><p>${esc(u.role)} · ${esc(u.district)} · ${u.admin ? t("Administrator", "አስተዳዳሪ", "Bulchaa") : u.approved ? t("Approved", "ጸድቋል", "Hayyamame") : u.role === "buyer" ? t("Buyer", "ገዢ") : t("Posting pending approval", "ፈቃድ በመጠባበቅ ላይ", "Hayyama eeggachaa jira")}</p><div class="actions">${btn(t("Profit", "ትርፍ"), "go(3)")}${btn(t("Offers", "ቅናሾች"), "go(4)")}${u.admin ? btn("Admin panel", "go(6)", "user", "primary") : ""}</div><h3>${t("Saved listings", "የተቀመጡ ምርቶች", "Beeksisa kuufame")}</h3>${
-    state.items
-      .filter((x) => state.saved.includes(x.id))
-      .map((x) =>
-        btn(esc(x.title) + " · " + money(x.price), "detail(" + x.id + ")"),
-      )
-      .join("") || "—"
-  }<h3>${t("My listings", "የእኔ ምርቶች", "Beeksisa koo")}</h3>${mine.map((x) => btn(esc(x.title) + " · " + money(x.price), "detail(" + x.id + ")")).join("") || "—"}</section>
-<section class="panel"><h3>${t("Messages", "መልዕክቶች")}</h3>${state.messages.map((x) => "<p>" + esc(x.title) + " · " + esc(x.name) + " · " + date(x.stamp) + "</p>" + esc(x.body) + (x.sender !== u.id ? btn(t("Reply", "መልስ", "Deebisi"), "message(" + x.item + "," + x.sender + ")") : "")).join("") || "—"}</section>
-<section class="panel"><h3>${t("Diagnosis history", "የምርመራ ታሪክ", "Seenaa qorannoo")}</h3>${state.history.map((x) => "<details><summary>" + date(x.stamp) + "</summary>" + esc(x.result) + "</details>").join("") || "—"}${state.history.length ? form("eraseHistory", '<label class="check"><input type="checkbox" required>Confirm deletion</label>', "Erase history") : ""}</section><section class="panel">${privacy()}${form("logout", "", t("Sign out", "ውጣ"))}</section>`;
-}
-function admin() {
-  if (!state.me?.admin) {
-    page = 0;
-    return market();
-  }
-  main.innerHTML = `<section class="panel"><h2>Admin panel</h2><div class="stats"><div><strong>${state.members.length}</strong>Members</div><div><strong>${state.members.filter((x) => !x.approved).length}</strong>Pending</div><div><strong>${state.items.length}</strong>Listings</div></div>${reports()}<h3>Accounts</h3><input type="search" placeholder="Name, phone or woreda" oninput="members(this.value)"><div id="members"></div></section><section class="panel"><h3>Record market price</h3>${form("price", field("crop", "Crop") + field("region", "Region") + price() + field("source", "Source"), "Save snapshot")}${snapshots(true)}</section><section class="panel"><h3>Audit log</h3>${state.audit.map((x) => "<p>" + date(x.stamp) + " · " + (x.actor || "Self service") + " · " + esc(x.action) + " · #" + esc(x.target) + "</p>").join("")}</section>`;
-  members("");
-}
-function members(q) {
-  $("#members").innerHTML = state.members
-    .filter((x) =>
-      [x.name, x.phone, x.district]
-        .join(" ")
-        .toLowerCase()
-        .includes(q.toLowerCase()),
-    )
-    .map(
-      (x) =>
-        `<details><summary>#${x.id} ${esc(x.name)} · ${x.approved ? "Approved" : "Pending"}</summary>${esc([x.role, x.phone, x.district].join(" · "))}${x.approved ? (x.admin ? "" : form("revoke", "", "Revoke posting approval", x.id)) : form("approve", "", "Approve", x.id)}${x.available ? "Review after " + date(x.available) : ""}${x.admin || state.passwordAccounts || state.preview ? "" : form("assist", '<label><input type="checkbox" required> I verified identity in person. Send a code to the new number.</label>' + phone(), "Authorize replacement SIM", x.id)}</details>`,
-    )
-    .join("");
-}
-function snapshots(admin = false) {
-  return (state.prices || [])
-    .map(
-      (x) =>
-        "<p>" +
-        esc(x.crop) +
-        " · " +
-        esc(x.region) +
-        " · " +
-        money(x.price) +
-        "/kg<br><small>" +
-        esc(x.source) +
-        " · " +
-        date(x.stamp) +
-        "</small></p>" +
-        (admin
-          ? form("unprice", "", "Remove price", x.id)
-          : btn("Use price", "usePrice(" + x.price + ",1)")),
-    )
-    .join("");
-}
-
 // Store only compressed submissions. Never persist credentials or API responses.
 function pendingStore(method, value) {
   return new Promise((resolve, reject) => {
@@ -523,11 +461,7 @@ function listingMenu(x) {
 }
 function leafCheck() {
   const intro =
-    '<div class="leaf-intro">' +
-    icon("leaf") +
-    t("AI leaf check", "የቅጠል ምርመራ በ AI", "Sakatta'iinsa baalaa AI") +
-    "</div><p>" +
-    t(
+    "<p>" + t(
       "Photograph one leaf in daylight against a plain background. Fill the frame and leave people out of the photo.",
       "አንድ ቅጠል በቀን ብርሃን በአንድ ቀለም ዳራ ላይ በቅርብ ፎቶ ያንሱ። ሰዎችን በፎቶው ውስጥ አያካትቱ።",
       "Baala tokko ifa guyyaatiin duubbee halluu tokko qabu irratti dhiyeessii suuraa kaasi. Namoota hin hammatin.",
@@ -571,9 +505,9 @@ function leafCheck() {
       "Husain MobileNetV2 yeroo baay’ee dhibee gubaa baala dinichaa adda baasuu dhiisuu danda’a. Bu’aan ifa ta’e yoo dhabame biqilichi fayyaa dha jechuu miti.",
     ) +
     "</small>" +
-    "<label>" +
-    t("Leaf photo", "የቅጠል ፎቶ", "Suuraa baalaa") +
-    '<input type="file" name="photo" required accept="image/jpeg,image/png,image/webp" onchange="previewLeaf(this)"></label>' +
+    '<label class="photo-picker">' + icon("camera") +
+    t("Choose a leaf photo", "የቅጠል ፎቶ ይምረጡ", "Suuraa baalaa filadhu") +
+    '<small>JPG, PNG, WebP</small><input type="file" name="photo" required accept="image/jpeg,image/png,image/webp" onchange="previewLeaf(this)"></label>' +
     '<img class="detailPhoto" alt="' +
     t("Selected leaf", "የተመረጠው ቅጠል", "Baala filatame") +
     '" hidden>' +
@@ -693,34 +627,6 @@ function aiForm() {
       : "")
   );
 }
-function reports() {
-  return (
-    "<h3>" +
-    t("Listing reports", "የምርት ሪፖርቶች", "Gabaasa beeksisaa") +
-    " · " +
-    state.flags.length +
-    "</h3>" +
-    state.flags
-      .map(
-        (f) =>
-          "<details><summary>" +
-          esc(f.title) +
-          " · #" +
-          f.item +
-          "</summary>" +
-          esc(f.reason) +
-          "<p>" +
-          date(f.stamp) +
-          "</p>" +
-          (state.items.some((x) => x.id === f.item)
-            ? btn("Review listing", "detail(" + f.item + ")")
-            : "") +
-          form("dismiss", "", "Dismiss all reports for this listing", f.item) +
-          "</details>",
-      )
-      .join("")
-  );
-}
 function options() {
   const change = (key, l) =>
     btn(
@@ -780,7 +686,7 @@ function academy() {
     ],
   ];
   return (
-    '<section class="panel"><h2>' +
+    '<section class="sheet academy"><h2>' + icon("book") +
     t("EthioFarm Academy", "የእርሻ ትምህርት", "Barnoota qonnaa") +
     "</h2>" +
     tips
@@ -788,7 +694,7 @@ function academy() {
         ([title, text]) =>
           "<details><summary>" +
           title +
-          "</summary><p>" +
+          icon("down") + "</summary><p>" +
           text +
           "</p></details>",
       )

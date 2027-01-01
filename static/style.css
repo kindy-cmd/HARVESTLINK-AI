@@ -531,23 +531,6 @@ input[type="checkbox"] {
   user-select: all;
   overflow-wrap: anywhere;
 }
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 20px;
-}
-.stats div {
-  background: #e0f1de;
-  border-radius: 12px;
-  padding: 14px;
-  color: #18402e;
-  font-size: 13px;
-}
-.stats strong {
-  display: block;
-  font-size: 25px;
-}
 #preferences {
   margin-top: 15px;
   background: transparent;
@@ -564,43 +547,8 @@ input[type="checkbox"] {
   object-fit: contain;
   border-radius: 12px;
 }
-#result:not(:empty) {
-  padding: 15px;
-  background: #e1f2db;
-  color: #17412d;
-  border-radius: 15px;
-  font-size: 14px;
-}
-#result .row {
-  padding: 5px 0;
-  flex-wrap: wrap;
-}
-#result strong.row {
-  border-top: 1px solid #aac6b0;
-  margin-top: 6px;
-  color: #16452f;
-  font-size: 18px;
-}
-.forecastDay {
-  flex-wrap: wrap;
-  gap: 6px;
-  border-bottom: 1px solid #8a988538;
-  padding-bottom: 12px;
-  font-size: 14px;
-}
 .panel a {
   color: inherit;
-}
-.leaf-intro {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  background: #e1f2db;
-  color: #17412d;
-  border-radius: 20px;
-  font-size: 14px;
-  font-weight: 650;
 }
 .leaf-check {
   grid-template-columns: minmax(0, 1fr);
@@ -608,22 +556,6 @@ input[type="checkbox"] {
 }
 .leaf-check label:not(.check) {
   grid-template-columns: minmax(0, 1fr);
-}
-.leaf-check input[type="file"] {
-  background: transparent;
-  border: 1px dashed #70977c;
-  padding: 10px;
-  font-size: 14px;
-}
-.leaf-check input::file-selector-button {
-  background: #e1f2db;
-  color: #17412d;
-  border: 0;
-  border-radius: 7px;
-  padding: 9px 12px;
-  font-weight: 600;
-  margin-right: 10px;
-  cursor: pointer;
 }
 .leaf-check output:empty {
   display: none;
@@ -674,7 +606,7 @@ dialog > .row { margin-bottom: 15px; }
 dialog > .row button { min-width: 40px; margin: 0; padding: 6px; }
 aside { width: max-content; max-width: 90%; }
 .night .error { color: #ffbfae; }
-.stats strong, .secret { color: #17412d; }
+.secret { color: #17412d; }
 .trial {
   padding: 7px 14px;
   color: #604410;
@@ -807,7 +739,6 @@ footer a:hover { text-decoration-color: currentColor; }
   .harvest { width: 100%; }
   .empty-market h3 { font-size: 19px; }
   .panel, dialog { padding: 18px; }
-  .stats div { padding: 9px; font-size: 12px; }
   .actions { gap: 6px; }
   .trial { padding: 10px; }
   .trial .actions { width: 100%; gap: 4px; }

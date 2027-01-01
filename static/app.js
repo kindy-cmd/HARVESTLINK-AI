@@ -1,8 +1,10 @@
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   dialog = $("dialog");
+const routes = ["market", "crop-doctor", "weather", "profit", "offers", "profile", "admin"];
+const currentPage = () => Math.max(0, routes.indexOf(new URLSearchParams(location.search).get("page")));
 let am = localStorage.lang === "am",
-  page = new URLSearchParams(location.search).get("page") === "crop-doctor" ? 1 : 0,
+  page = currentPage(),
   state = { items: [], offers: [] };
 const t = (en, ah, om) =>
   am ? ah : language() === "om" ? om || oromo[en] || en : en;
@@ -14,7 +16,7 @@ const esc = (x) =>
     .replaceAll('"', "&quot;");
 const icon = (name) =>
   name
-    ? '<svg aria-hidden="true"><use href="/static/icons.svg?v=11#' +
+    ? '<svg aria-hidden="true"><use href="/static/icons.svg?v=12#' +
       name +
       '"/></svg>'
     : "";
@@ -49,18 +51,22 @@ function notice(msg) {
   a.hidden = false;
   setTimeout(() => (a.hidden = true), 4500);
 }
-function go(n) {
-  if (page === 1 || n === 1) {
-    const url = new URL(location.href);
-    if (n === 1) url.searchParams.set("page", "crop-doctor");
-    else url.searchParams.delete("page");
-    history.replaceState(null, "", url);
-  }
+async function go(n, comparePrices = false) {
+  const url = new URL(location.href);
+  if (n) url.searchParams.set("page", routes[n]);
+  else url.searchParams.delete("page");
+  if (n !== page) history.pushState(null, "", url);
   page = n;
   dialog.close();
   window.scrollTo(0, 0);
-  load();
+  await load();
+  if (comparePrices) $("#compare")?.scrollIntoView();
 }
+window.addEventListener("popstate", () => {
+  page = currentPage();
+  dialog.close();
+  load();
+});
 function render() {
   document.documentElement.classList.toggle(
     "night",
@@ -90,11 +96,11 @@ function render() {
   ];
   if (waiting) labels[4] += " (" + waiting + ")";
   const sections = ["store", "scan-line", "cloud-sun", "calculator", "inbox"];
-  const initials = state.me?.name.trim().split(/\s+/).slice(0, 2)
-    .map((part) => Array.from(part)[0]).join("").toUpperCase();
+  const title = labels[page] || (page === 5 ? t("Profile", "መገለጫ", "Eenyummaa") : adminTitle());
+  document.title = title + " | EthioFarm";
   const profile = state.me
     ? `<button type="button" class="profile" onclick="account()" aria-label="${esc(state.me.name)}">
-         <span class="avatar" aria-hidden="true">${esc(initials)}</span>
+         <span class="avatar" aria-hidden="true">${initials(state.me.name)}</span>
          <span class="profile-name">${esc(state.me.name)}</span>${icon("down")}
        </button>`
     : btn(t("Sign in", "ግባ"), "account()", "user", "primary");
@@ -285,15 +291,11 @@ async function submitForm(e, action) {
     }
     dialog.close();
     if (action === "sell" || action === "logout") clearMarketFilters();
-    go(
-      action === "offer"
-        ? 4
-        : action === "logout"
-          ? 0
-          : ["verify", "login", "message", "signin"].includes(action) && page !== 1
-            ? 5
-            : page,
-    );
+    if (action === "offer") return go(4);
+    if (action === "logout") return go(0);
+    const signedIn = ["verify", "login", "signin"].includes(action);
+    if (action === "message" || (signedIn && ![1, 4, 6].includes(page))) return go(5);
+    go(page);
   } catch {
     if (!navigator.onLine && data.has("ref")) {
       await queueAction(action, data);
@@ -381,49 +383,6 @@ function detail(id) {
   }
   modal(esc(x.title), body);
 }
-function offers() {
-  main.innerHTML =
-    '<section class="panel row"><h2>' +
-    t("My offers", "የእኔ ቅናሾች") +
-    "</h2>" +
-    btn(t("Refresh", "አድስ"), "load()", "refresh-cw") +
-    "</section>";
-  if (!state.me)
-    return (main.innerHTML += btn(t("Sign in", "ግባ"), "account()"));
-  main.innerHTML +=
-    state.offers
-      .map((x) => {
-        let seller = state.me.id === x.owner,
-          turn = x.turn === state.me.id && x.status === "Pending";
-        let controls = turn
-          ? form(
-              "accept",
-              seller ? contact("response") : "",
-              t("Accept", "ተቀበል"),
-              x.id,
-            ) +
-            form(
-              "counter",
-              price() + (seller ? contact("response") : ""),
-              t("Counteroffer", "ሌላ ዋጋ አቅርብ"),
-              x.id,
-            ) +
-            form("decline", "", t("Decline", "ውድቅ አድርግ"), x.id)
-          : "";
-        return `<section class="panel"><h3>${esc(x.title)} · ${seller ? t("Received", "የደረሰ") : t("Sent", "የተላከ")}</h3><strong>${money(x.price)} / kg × ${x.kg} kg</strong><p>${esc(seller ? x.buyerName + " · " + x.contact : x.response)}</p>${t(x.status, { Accepted: "ተቀባይነት አግኝቷል", Pending: "በመጠባበቅ ላይ", Declined: "ውድቅ ተደርጓል" }[x.status])}${controls}</section>`;
-      })
-      .join("") ||
-    '<section class="panel">' + t("No offers yet.", "ቅናሽ የለም።") + "</section>";
-}
-function doctor() {
-  main.innerHTML =
-    `<section class="panel"><h2>${t("Crop doctor", "የሰብል ጤና")}</h2>${state.ai === "CropGuard" ? "" : "<p>" + t("Use a clear daylight photo of one affected leaf. AI can be wrong. Confirm with a local agricultural adviser.", "የተጎዳውን ቅጠል በብርሃን ፎቶ ያንሱ። ውጤቱን ከግብርና ባለሙያ ጋር ያረጋግጡ።") + "</p>"}${aiForm()}</section>
-<section class="panel"><h2>${t("Field guide", "የእርሻ ምክር")}</h2>
-<p>${t("Leaf spots · Avoid wetting leaves when watering. Clean tools between plants and ask an extension worker about spreading spots.", "የቅጠል ነጠብጣብ · ውሃ ሲያጠጡ ቅጠሉን አያርጥቡ። መሳሪያዎችን ያጽዱ። ባለሙያ ያማክሩ።")}</p>
-<p>${t("Yellow leaves · Check for waterlogged soil and inspect leaf undersides for pests before applying fertilizer.", "ቢጫ ቅጠል · ማዳበሪያ ከመጠቀም በፊት የውሃ መተኛትና በቅጠል ስር ተባይ መኖሩን ያረጋግጡ።")}</p>
-<p>${t("Feed · Store dry straw off the ground. Never feed moldy or pesticide-contaminated residues.", "መኖ · ደረቅ ገለባን ከመሬት ከፍ አድርገው ያከማቹ። የሻገተ ወይም በኬሚካል የተበከለ መኖ አይጠቀሙ።")}</p></section>` +
-    academy();
-}
 const towns = {
   "Addis Ababa": [9.03, 38.74],
   Adama: [8.54, 39.27],
@@ -438,78 +397,6 @@ const towns = {
   "Dire Dawa": [9.6, 41.86],
   "Arba Minch": [6.03, 37.55],
 };
-function weather() {
-  main.innerHTML = `<section class="panel"><h2>${t("7-day forecast", "የ7 ቀን ትንበያ", "Raaga guyyaa torbaa")}</h2><select aria-label="Town" onchange="forecast(this.value)">${Object.keys(
-    towns,
-  )
-    .map((k) => "<option>" + k + "</option>")
-    .join(
-      "",
-    )}</select><div id="forecast"></div><p><a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a> · °C · ${t("Rain probability", "የዝናብ እድል")}</p></section>`;
-  const last = localStorage.weatherCity;
-  const city = Object.hasOwn(towns, last) ? last : "Addis Ababa";
-  $("main select").value = city;
-  forecast(city);
-}
-async function forecast(city) {
-  localStorage.weatherCity = city;
-  let box = $("#forecast"),
-    [lat, lon] = towns[city];
-  box.textContent = "…";
-  try {
-    let key = "forecast7-" + city,
-      cache = JSON.parse(localStorage.getItem(key) || "null"),
-      d = cache?.daily;
-    let saved = cache?.saved;
-    if (
-      !d ||
-      Date.now() - cache.saved > 7200000 ||
-      d.time[0] !== new Date(Date.now() + 10800000).toISOString().slice(0, 10)
-    ) {
-      let r = await fetch(
-        "https://api.open-meteo.com/v1/forecast?latitude=" +
-          lat +
-          "&longitude=" +
-          lon +
-          "&timezone=Africa%2FAddis_Ababa&forecast_days=7&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum",
-        { signal: AbortSignal.timeout(10000) },
-      );
-      if (!r.ok) throw Error();
-      d = (await r.json()).daily;
-      if (!d?.time?.length || !d.precipitation_probability_max) throw Error();
-      saved = Date.now();
-      localStorage.setItem(key, JSON.stringify({ daily: d, saved }));
-    }
-    if ($("main select")?.value !== city) return;
-    box.innerHTML =
-      "<small>" +
-      t("Updated", "ተዘምኗል", "Haaromfame") +
-      " · " +
-      new Date(saved).toLocaleString() +
-      "</small>" +
-      d.time
-        .map(
-          (day, i) =>
-            `<p class="row forecastDay">${esc(day)} <b>${Number(d.temperature_2m_min[i])}° – ${Number(d.temperature_2m_max[i])}°</b> <span>${esc(d.precipitation_probability_max[i] ?? "—")}% · ${esc(d.precipitation_sum?.[i] ?? "—")} mm</span></p>`,
-        )
-        .join("") +
-      (d.precipitation_probability_max[0] >= 60
-        ? t(
-            "Rain likely today. Cover harvested grain.",
-            "ዝናብ ሊዘንብ ይችላል። የተሰበሰበውን እህል ይሸፍኑ።",
-          )
-        : t(
-            "Check soil moisture before watering.",
-            "ከማጠጣትዎ በፊት የአፈር እርጥበት ይፈትሹ።",
-          ));
-  } catch {
-    if ($("main select")?.value === city)
-      box.textContent = t(
-        "Forecast unavailable. Check your connection and try again.",
-        "ትንበያ አይገኝም። ግንኙነት ያረጋግጡ።",
-      );
-  }
-}
 function quantityInput() {
   return (
     '<div class="weight">' +
@@ -523,56 +410,7 @@ function quantityInput() {
     " (1,000 kg)</option></select></label></div>"
   );
 }
-function profit() {
-  main.innerHTML = `<section class="panel"><h2>${t("Profit calculator", "የትርፍ ማስያ")}</h2><form onsubmit="event.preventDefault();calculate()" oninput="calculate()">${price() + quantityInput()}${[t("Production costs", "የምርት ወጪ"), t("Transport costs", "የመጓጓዣ ወጪ"), t("Other costs", "ሌሎች ወጪዎች")].map((l, i) => "<label>" + l + ' (ETB)<input type="number" min="0" step=".01" required name="cost' + i + '" value="0"></label>').join("")}<output id="result" aria-live="polite"></output></form></section><section class="panel"><h2>${t("Compare asking prices", "ዋጋ ያነጻጽሩ")}</h2>${snapshots()}<p>${state.shared ? t("Choose a price to use it above.", "ዋጋ ይምረጡ።", "Gatii filadhu.") : t("Choose a price to use it above. Examples are illustrative.", "ዋጋ ይምረጡ። ምሳሌዎች ለማሳያ ብቻ ናቸው።")}</p>${items()
-    .sort((a, b) => a.title.localeCompare(b.title) || a.price - b.price)
-    .map(
-      (x) =>
-        `<p class="row"><span>${esc(x.title)} · ${esc(x.town)} ${x.id < 0 ? t("(example)", "(ምሳሌ)") : ""}</span>${btn(money(x.price) + "/kg", "usePrice(" + x.price + "," + x.kg + ")")}</p>`,
-    )
-    .join("")}</section>`;
-}
-function usePrice(p, k) {
-  let f = $("main form");
-  f.price.value = p;
-  f.unit.value = "1";
-  f.kg.value = k;
-  calculate();
-  window.scrollTo(0, 0);
-}
-function calculate() {
-  let f = $("main form");
-  let target = $("#result");
-  if (!f.checkValidity()) {
-    target.replaceChildren();
-    return;
-  }
-  const kg = Number(f.kg.value) * Number(f.unit.value);
-  const sales = Math.round(kg * f.price.value * 100) / 100;
-  const costs =
-    Number(f.cost0.value) + Number(f.cost1.value) + Number(f.cost2.value);
-  const net = sales - costs;
-  const row = (label, amount) =>
-    '<div class="row"><span>' + label + "</span><b>" + amount + "</b></div>";
-  target.innerHTML =
-    row(t("Revenue", "ገቢ"), money(sales)) +
-    row(t("Total costs", "ጠቅላላ ወጪ", "Baasii waliigalaa"), money(costs)) +
-    row(
-      t("Break-even price", "ወጪ የሚሸፍን ዋጋ", "Gatii baasii uwwisu"),
-      money(Math.ceil((costs * 100) / kg - 1e-8) / 100) + "/kg",
-    ) +
-    (sales
-      ? row(
-          t("Profit margin", "የትርፍ መጠን", "Bu’aa dhibbeentaan"),
-          ((100 * net) / sales).toFixed(1) + "%",
-        )
-      : "") +
-    '<strong class="row">' +
-    t("Expected profit ", "የሚጠበቅ ትርፍ ") +
-    "<span>" +
-    money(net) +
-    "</span></strong>";
-}
+
 load();
 if ("serviceWorker" in navigator) {
   // A new version of this script should update the offline copy immediately.

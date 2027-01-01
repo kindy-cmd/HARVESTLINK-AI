@@ -43,7 +43,7 @@ function market() {
       <p>${t("Buy and sell crops and animal feed directly with farmers across Ethiopia.", "ሰብልና የእንስሳት መኖ ከአርሶ አደሮች ጋር በቀጥታ ይገበያዩ።")}</p>
       <div class="actions">
         ${btn(t("Sell produce", "ምርት ይሽጡ"), "sell()", "plus", "sell")}
-        ${btn(t("Compare prices", "ዋጋ ያነጻጽሩ"), "go(3)", "chart", "compare")}
+        ${btn(t("Compare prices", "ዋጋ ያነጻጽሩ"), "go(3,true)", "chart", "compare")}
       </div>
     </section>
     <section class="market" aria-labelledby="market-title">
