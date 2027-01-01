@@ -3,8 +3,6 @@ const $ = (s) => document.querySelector(s),
   dialog = $("dialog");
 let am = localStorage.lang === "am",
   page = new URLSearchParams(location.search).get("page") === "crop-doctor" ? 1 : 0,
-  category = 0,
-  query = "",
   state = { items: [], offers: [] };
 const t = (en, ah, om) =>
   am ? ah : language() === "om" ? om || oromo[en] || en : en;
@@ -16,7 +14,7 @@ const esc = (x) =>
     .replaceAll('"', "&quot;");
 const icon = (name) =>
   name
-    ? '<svg aria-hidden="true"><use href="/static/icons.svg#' +
+    ? '<svg aria-hidden="true"><use href="/static/icons.svg?v=11#' +
       name +
       '"/></svg>'
     : "";
@@ -26,31 +24,6 @@ const money = (x) =>
   Number(x).toLocaleString("en", { maximumFractionDigits: 2 }) +
   " " +
   t("ETB", "ብር");
-const examples = [
-  ["White teff", "ነጭ ጤፍ", "Bishoftu", 145, 250, "1F33E", "#f2dfac"],
-  ["Fresh tomatoes", "ቲማቲም", "Adama", 48, 120, "1F345", "#f3cec0"],
-  ["Yellow maize", "በቆሎ", "Hawassa", 52, 500, "1F33D", "#d5e5ae"],
-  ["Teff straw", "የጤፍ ገለባ", "Debre Birhan", 12, 350, "1F33E", "#e5cfaa"],
-  ["Potatoes", "ድንች", "Holeta", 38, 150, "1F954", "#efd8ba"],
-  ["White teff", "ነጭ ጤፍ", "Addis Ababa", 158, 100, "1F33E", "#e1eac4"],
-];
-let sorting = "new";
-function items() {
-  if (state.shared) return [...state.items];
-  return [
-    ...state.items,
-    ...examples.map(([en, ah, town, price, kg, pic, bg], i) => ({
-      id: -i - 1,
-      title: t(en, ah),
-      town,
-      price,
-      kg,
-      pic,
-      bg,
-      kind: i === 3 ? "Feed" : "Crops",
-    })),
-  ];
-}
 async function load() {
   try {
     let r = await fetch("/api");
@@ -104,6 +77,7 @@ function render() {
     "Abbootii fi bulchitoota marsariitii",
   );
   document.documentElement.lang = language();
+  document.documentElement.classList.toggle("lite", !!state.offline || localStorage.lite === "1");
   const waiting = state.offers.filter(
     (x) => x.status === "Pending" && x.turn === state.me?.id,
   ).length;
@@ -115,8 +89,28 @@ function render() {
     t("Offers", "ቅናሾች"),
   ];
   if (waiting) labels[4] += " (" + waiting + ")";
-  $("header").innerHTML =
-    `<div class="bar"><div class="logo" onclick="go(0)">${icon("sprout")}EthioFarm</div><nav>${labels.map((l, i) => btn(l, "go(" + i + ")", ["store", "scan-line", "cloud-sun", "calculator", "inbox"][i], i === page ? "active" : "")).join("")}</nav><div class="actions">${btn(language().toUpperCase(), "languages()", "globe", "plain")}${btn(state.me ? esc(state.me.name) : t("Sign in", "ግባ"), "account()", "user", "primary")}</div></div>`;
+  const sections = ["store", "scan-line", "cloud-sun", "calculator", "inbox"];
+  const initials = state.me?.name.trim().split(/\s+/).slice(0, 2)
+    .map((part) => Array.from(part)[0]).join("").toUpperCase();
+  const profile = state.me
+    ? `<button type="button" class="profile" onclick="account()" aria-label="${esc(state.me.name)}">
+         <span class="avatar" aria-hidden="true">${esc(initials)}</span>
+         <span class="profile-name">${esc(state.me.name)}</span>${icon("down")}
+       </button>`
+    : btn(t("Sign in", "ግባ"), "account()", "user", "primary");
+  $("header").innerHTML = `
+    <div class="bar">
+      <button class="logo" type="button" onclick="go(0)"><img src="/static/brand.svg" width="42" height="42" alt="">EthioFarm</button>
+      <nav>${labels.map((text, i) =>
+        `<button type="button" onclick="go(${i})" ${i === page ? 'aria-current="page"' : ""}>
+           ${icon(sections[i])}<span>${text}</span>
+         </button>`
+      ).join("")}</nav>
+      <div class="actions">
+        ${btn(language().toUpperCase() + icon("down"), "languages()", "globe", "language")}
+        ${profile}
+      </div>
+    </div>`;
   [market, doctor, weather, profit, offers, dashboard, admin][page]();
   if (state.offline)
     main.insertAdjacentHTML(
@@ -129,21 +123,10 @@ function render() {
         ) +
         "</p>",
     );
-  if (state.shared && page === 0)
-    $(".hero").insertAdjacentHTML(
-      "beforeend",
-      '<small class="shared">' +
-        t(
-          "Shared market · Listings visible across devices",
-          "የጋራ ገበያ",
-          "Gabaa waliinii",
-        ) +
-        "</small>",
-    );
   if (state.preview)
     main.insertAdjacentHTML(
       "afterbegin",
-      '<section class="trial"><b>Test website · Temporary data</b><small>Use fictional details. Switch roles to test both sides.</small><div class="actions">' +
+      '<section class="trial"><b>Test market · Temporary data only</b><div class="actions">' +
         ["Farmer", "Buyer", "Admin", "Feed trader"]
           .map((name, i) =>
             btn(
@@ -157,65 +140,14 @@ function render() {
         "</div></section>",
     );
 }
-function market() {
-  main.innerHTML = `<section class="hero"><div class="tag">${icon("leaf")}${t("ETHIOPIAN FARM MARKET", "የኢትዮጵያ የግብርና ገበያ")}</div><h1>${t("Farm to market.", "ከእርሻ ወደ ገበያ")}</h1><p>${t("Buy and sell crops and animal feed directly with farmers across Ethiopia.", "ሰብልና የእንስሳት መኖ ከአርሶ አደሮች ጋር በቀጥታ ይገበያዩ።")}</p><div class="actions">${btn(t("Sell produce", "ምርት ይሽጡ"), "sell()", "plus", "primary")}${btn(t("Compare prices", "ዋጋ ያነጻጽሩ"), "go(3)", "calculator")}</div></section>
-<div class="row tools"><h2>${t("Marketplace", "ገበያ")}</h2><div class="search">${icon("search")}<input type="search" value="${esc(query)}" placeholder="${t("Search crops or locations", "ሰብል ወይም ቦታ ይፈልጉ")}" oninput="query=this.value;cards()"></div></div>
-<div class="chips">${[t("All listings", "ሁሉም"), t("Crops", "ሰብል"), t("Animal feed", "መኖ")].map((l, i) => btn(l, "category=" + i + ";market()", ["", "wheat", "leaf"][i], category === i ? "primary" : "")).join("")}</div><details class="filters"><summary>${t("Filter by region and price", "በቦታና በዋጋ አጣራ", "Naannoo fi gatii")}</summary><div class="row"><input id="area" placeholder="Region / woreda" oninput="cards()"><input type="number" min="0" id="maximum" placeholder="Max ETB/kg" oninput="cards()"></div></details><div class="grid"></div>`;
-  const sort = document.createElement("select");
-  sort.setAttribute("aria-label", "Sort listings");
-  sort.innerHTML =
-    '<option value="new">' +
-    t("Newest", "አዲስ", "Haaraa") +
-    '</option><option value="low">' +
-    t("Lowest price", "ዝቅተኛ ዋጋ", "Gatii xiqqaa") +
-    '</option><option value="high">' +
-    t("Highest price", "ከፍተኛ ዋጋ", "Gatii guddaa") +
-    "</option>";
-  sort.value = sorting;
-  sort.onchange = () => {
-    sorting = sort.value;
-    cards();
-  };
-  $(".filters").append(sort);
-  cards();
-}
-function cards() {
-  $(".grid").innerHTML =
-    items()
-      .filter(
-        (x) =>
-          x.town.toLowerCase().includes($("#area").value.toLowerCase()) &&
-          (!$("#maximum").value || x.price <= Number($("#maximum").value)) &&
-          (!category || x.kind === ["", "Crops", "Feed"][category]) &&
-          (x.title + " " + x.town)
-            .toLowerCase()
-            .includes(query.toLowerCase().trim()),
-      )
-      .sort((a, b) =>
-        sorting === "new"
-          ? 0
-          : sorting === "low"
-            ? a.price - b.price
-            : b.price - a.price,
-      )
-      .map(
-        (x) =>
-          `<article tabindex="0" role="button" onkeydown="if(event.key==='Enter')detail(${x.id})" onclick="detail(${x.id})">${localStorage.lite === "1" ? "" : `<div class="art" style="--bg:${x.bg || "#deebce"}"><img loading="lazy" alt="" class="${x.image ? "" : "icon"}" src="${x.image ? "/photos/" + x.image : "/static/" + (x.pic || "1F33E") + ".svg"}"><b class="badge">${x.id < 0 ? t("Example", "ምሳሌ") : x.kind === "Feed" ? t("Feed", "መኖ") : t("Crop", "ሰብል")}</b></div>`}<div class="body">${localStorage.lite === "1" && x.id < 0 ? "<small>" + t("Example", "ምሳሌ") + "</small>" : ""}<h3>${esc(x.title)}</h3><p>${icon("map-pin")}${esc(x.town)} · ${x.kg} kg</p><div class="row"><span><strong>${money(x.price)}</strong> / kg</span><button aria-label="View ${esc(x.title)}">${icon("arrow-right")}</button></div></div></article>`,
-      )
-      .join("") ||
-    (state.shared && !state.items.length
-      ? t(
-          "No listings yet. Approved sellers can publish the first listing.",
-          "ምርት ገና አልተለጠፈም።",
-          "Beeksisni hin jiru.",
-        )
-      : t("No matches", "አልተገኘም", "Hin argamne"));
-}
 function modal(title, body) {
   dialog.onclose = () => {
     if (!dialog.open) dialog.replaceChildren();
   };
-  dialog.innerHTML = `<div class="row"><h2>${title}</h2>${btn("", "dialog.close()", "x", "plain")}</div>${body}`;
+  dialog.innerHTML = `<div class="row">
+    <h2>${title}</h2>
+    <button type="button" class="plain" aria-label="${t("Close", "ዝጋ", "Cufi")}" onclick="dialog.close()">${icon("x")}</button>
+  </div>${body}`;
   if (!dialog.open) dialog.showModal();
 }
 const field = (name, label, type = "text", extra = "") =>
@@ -352,10 +284,7 @@ async function submitForm(e, action) {
       return;
     }
     dialog.close();
-    if (action === "sell") {
-      query = "";
-      category = 0;
-    }
+    if (action === "sell" || action === "logout") clearMarketFilters();
     go(
       action === "offer"
         ? 4
@@ -420,10 +349,10 @@ function detail(id) {
           "ምሳሌ ብቻ። የተረጋገጠ ዋጋ አይደለም።",
         ),
     );
-  if (x.image)
+  if (x.image && localStorage.lite !== "1")
     body +=
       '<img class="detailPhoto" alt="" src="/photos/' + esc(x.image) + '">';
-  body += "<p>" + esc(x.name) + " · " + esc(x.notes) + "</p>";
+  body += "<p>" + esc(x.name) + (x.notes ? " · " + esc(x.notes) : "") + "</p>";
   if (!state.me) body += btn(t("Sign in to offer", "ግባ"), "account()");
   else {
     if (x.owner !== state.me.id)

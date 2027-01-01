@@ -1,4 +1,4 @@
-const cache = "ethiofarm-v10";
+const cache = "ethiofarm-v11";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
@@ -7,16 +7,14 @@ self.addEventListener("install", (e) =>
         c.addAll([
           "/",
           ...[
-            "app.js?v=10",
-            "portal.js?v=10",
-            "style.css?v=10",
-            "icons.svg",
-            "farm.svg",
-            "1F331.svg",
-            "1F33E.svg",
-            "1F345.svg",
-            "1F33D.svg",
-            "1F954.svg",
+            "app.js?v=11",
+            "portal.js?v=11",
+            "style.css?v=11",
+            "market.js?v=11",
+            "icons.svg?v=11",
+            "brand.svg",
+            "dm-sans.woff2",
+            "lora.woff2",
           ].map((s) => "/static/" + s),
         ]),
       )

@@ -120,8 +120,7 @@ async function switchSample(id) {
     body,
   });
   if (!r.ok) return notice("Refresh to start a new test session.");
-  category = 0;
-  query = "";
+  clearMarketFilters();
   go(id === 3 ? 6 : 0);
 }
 function account() {

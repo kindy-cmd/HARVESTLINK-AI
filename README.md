@@ -39,4 +39,8 @@ The included Render Blueprint uses a **paid** single-instance service and persis
 - Before a public pilot, configure proxy-level rate limits, check provider delivery and costs, obtain local language and privacy review, and verify retention, deletion and cross-border hosting obligations. Existing username-only records, if any, require trusted migration to verified phones. No legacy password endpoint is enabled.
 - Static assets are cached on HTTPS or localhost. When changing scripts or styles, update the version in static/index.html and the matching cache name and URLs in static/sw.js. With consent, an open signed-in page can queue listings and legacy scans in IndexedDB. Crop Doctor leaf checks are never queued. Keep the page open or revisit with the same account to retry. Avoid shared devices. Live browsing, account changes and analysis require connectivity.
 
-Icons from Lucide and Google Noto Emoji via @svgmoji/noto. See static license files. Noto Emoji graphics are licensed under Apache 2.0.
+## Marketplace assets
+
+The header and marketplace use local assets. The highland scene and sample produce images are AI-generated. Seller photos take precedence. The words **Sample photo** identify a generic product illustration when the seller did not provide an image. Sample listings carry an **Example** label and never enter the shared market. The **Hide listing images** preference skips market photos and the banner image. The offline cache includes the interface and fonts without preloading photos.
+
+[DM Sans](static/dm-sans-license.txt) and [Lora](static/lora-license.txt) are bundled from Fontsource under the SIL Open Font License. The icon set includes [Lucide](static/lucide-license.txt) and custom symbols. Older Noto Emoji assets via @svgmoji/noto remain available for cached clients under Apache 2.0. See the license files in `static/`.
